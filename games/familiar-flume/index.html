@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>The Familiar Flume — Prototype</title>
+<style>*{box-sizing:border-box}body{margin:0;background:#392b23;color:#fff0cf;font:18px Georgia,serif;height:100dvh;display:flex;flex-direction:column;overflow:hidden}header{display:flex;align-items:center;justify-content:space-between;padding:8px 12px;gap:8px}a,button{font:inherit;color:#fff0cf;background:#65432d;border:2px solid #b58a4d;border-radius:8px;padding:10px;text-decoration:none;min-height:44px}main{position:relative;flex:1;min-height:0;overflow:hidden}canvas{display:block;width:100%;height:100%;touch-action:none}#overlay{position:absolute;inset:0;display:grid;place-items:center;background:#253e3877;text-align:center;padding:20px}#overlay[hidden]{display:none}section{background:#f3dfb9;color:#432c1c;border:3px double #94652e;border-radius:16px;padding:24px;max-width:340px}h1{font-size:25px}footer{text-align:center;padding:8px;font-size:15px}</style></head>
+<body><header><a href="../../index.html" aria-label="Return to cabinet">⌂</a><strong>The Familiar Flume</strong><span id="rank">5th</span></header><main><canvas id="view" aria-label="Waterslide race; drag left or right to steer"></canvas><div id="overlay"><section><h1 id="title">The Familiar Flume</h1><p id="message">Slide with your purple dragon! Drag left and right to pass the others.</p><button id="start">Race!</button></section></div></main><footer>Drag to steer · Arrow keys also work</footer>
+<script>
+'use strict';
+const canvas=document.getElementById('view'),ctx=canvas.getContext('2d'),overlay=document.getElementById('overlay'),rank=document.getElementById('rank');
+const length=2200, colors=['#a66bce','#df8061','#e6b64f','#69a977','#619dc8'];
+let racers=[],running=false,last=0,w=0,h=0,target=0,drag=null,keys={},finished=0;
+const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
+const center=z=>Math.sin(z/145)*125+Math.sin(z/340)*95;
+function resize(){const r=canvas.getBoundingClientRect(),d=Math.min(2,devicePixelRatio||1);w=r.width;h=r.height;canvas.width=Math.round(w*d);canvas.height=Math.round(h*d);ctx.setTransform(d,0,0,d,0,0)}
+new ResizeObserver(resize).observe(canvas);resize();
+function reset(){racers=colors.map((color,i)=>({color,z:i?12+i*12:0,x:i?[-.65,-.22,.22,.65][i-1]:0,speed:0,phase:i*1.8,finish:0}));target=0;finished=0;rank.textContent='5th';}
+reset();
+function project(z,x=0){const dz=z-racers[0].z+95,s=280/(280+dz),scale=Math.min(w/440,h/500);return {x:w/2+(center(z)-center(racers[0].z)+x*100)*s*scale,y:h*.17+h*.82*s,s:s*scale}}
+function poly(points,color){ctx.fillStyle=color;ctx.beginPath();points.forEach((p,i)=>i?ctx.lineTo(p.x,p.y):ctx.moveTo(p.x,p.y));ctx.closePath();ctx.fill()}
+function dragon(p,color){ctx.save();ctx.translate(p.x,p.y);ctx.scale(p.s,p.s);ctx.fillStyle='#244b4c44';ctx.beginPath();ctx.ellipse(0,8,26,10,0,0,Math.PI*2);ctx.fill();ctx.strokeStyle='#49334b';ctx.lineWidth=2;ctx.fillStyle=color;ctx.beginPath();ctx.moveTo(-9,9);ctx.quadraticCurveTo(-28,30,-17,39);ctx.quadraticCurveTo(-2,28,7,10);ctx.fill();ctx.stroke();poly([{x:-9,y:-4},{x:-30,y:-17},{x:-25,y:9},{x:-8,y:6}],color);poly([{x:9,y:-4},{x:30,y:-17},{x:25,y:9},{x:8,y:6}],color);ctx.beginPath();ctx.ellipse(0,0,15,22,0,0,Math.PI*2);ctx.fill();ctx.stroke();ctx.fillStyle=color;ctx.beginPath();ctx.ellipse(0,-19,15,13,0,0,Math.PI*2);ctx.fill();ctx.stroke();poly([{x:-11,y:-24},{x:-14,y:-39},{x:-3,y:-29}],'#f4dba3');poly([{x:11,y:-24},{x:14,y:-39},{x:3,y:-29}],'#f4dba3');ctx.restore()}
+function draw(){if(!w||!h)return;const g=ctx.createLinearGradient(0,0,0,h);g.addColorStop(0,'#dce8ce');g.addColorStop(1,'#557c58');ctx.fillStyle=g;ctx.fillRect(0,0,w,h);const p=racers[0],base=Math.floor((p.z-70)/18)*18;
+for(let z=base+1440;z>=base;z-=18){if(z>length+100)continue;const a=z,b=z+18;for(const side of [-1,1]){const q=project(z,side*2.2);if(Math.round(z/18)%5===0){ctx.fillStyle='#365f48';ctx.beginPath();ctx.ellipse(q.x,q.y-30*q.s,30*q.s,65*q.s,0,0,Math.PI*2);ctx.fill()}}poly([project(a,-1.2),project(a,1.2),project(b,1.2),project(b,-1.2)],'#c5ac7d');poly([project(a,-1),project(a,1),project(b,1),project(b,-1)],Math.round(z/18)%2?'#65c6cb':'#70d0d2');if(Math.round(z/18)%4===0)poly([project(a,-.08),project(a,.08),project(b,.08),project(b,-.08)],'#c5f3e8');}
+if(length-p.z<1400){for(let i=0;i<8;i++)poly([project(length,-1+i/4),project(length,-.75+i/4),project(length+18,-.75+i/4),project(length+18,-1+i/4)],i%2?'#473b35':'#fff1cc')}
+[...racers].sort((a,b)=>b.z-a.z).forEach(r=>{if(r.z>=p.z-70&&r.z<p.z+1400)dragon(project(r.z,r.x),r.color)});
+}
+function tick(now){const dt=Math.min(.05,(now-last)/1000||0);last=now;if(running){const p=racers[0];if(keys.ArrowLeft)target-=dt*2;if(keys.ArrowRight)target+=dt*2;target=clamp(target,-.8,.8);p.x+=(target-p.x)*Math.min(1,dt*9);
+for(let i=0;i<racers.length;i++){const r=racers[i];if(r.finish)continue;if(i)r.x=Math.sin(r.z/130+r.phase)*.72;const desired=i?86+7*Math.sin(r.z/160+r.phase)+i*2:108-22*Math.abs(p.x-Math.sin(p.z/145)*.45);r.speed+=(desired-r.speed)*Math.min(1,dt*3);if(!i){for(const other of racers.slice(1)){if(other.z>p.z&&other.z-p.z<22&&Math.abs(other.x-p.x)<.28)r.speed=Math.min(r.speed,other.speed*.82)}}r.z+=r.speed*dt;if(r.z>=length){r.z=length;r.finish=++finished;}}
+const place=p.finish||1+racers.slice(1).filter(r=>r.z>p.z||r.finish).length;rank.textContent=['','1st','2nd','3rd','4th','5th'][place];if(p.finish){running=false;document.getElementById('title').textContent=p.finish===1?'You won!':'Great race!';document.getElementById('message').textContent='You finished '+rank.textContent+'! Ready for another splash?';document.getElementById('start').textContent='Race again!';overlay.hidden=false;}}
+draw();requestAnimationFrame(tick)}
+document.getElementById('start').onclick=()=>{reset();overlay.hidden=true;running=true;};
+canvas.addEventListener('pointerdown',e=>{if(!running)return;drag={id:e.pointerId,x:e.clientX,target};canvas.setPointerCapture(e.pointerId)});
+canvas.addEventListener('pointermove',e=>{if(drag&&drag.id===e.pointerId)target=clamp(drag.target+(e.clientX-drag.x)/Math.max(80,w*.32),-.8,.8)});
+for(const event of ['pointerup','pointercancel','lostpointercapture'])canvas.addEventListener(event,()=>drag=null);
+window.addEventListener('keydown',e=>{if(e.key.startsWith('Arrow')){e.preventDefault();keys[e.key]=true}});window.addEventListener('keyup',e=>keys[e.key]=false);window.addEventListener('blur',()=>{keys={};drag=null});requestAnimationFrame(tick);
+</script></body></html>
