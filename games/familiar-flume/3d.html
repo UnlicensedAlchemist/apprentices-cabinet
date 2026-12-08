@@ -16,7 +16,7 @@ function mesh(geo,color){return new T.Mesh(geo,new T.MeshStandardMaterial({color
 function ribbon(left,right,color,lift=0,start=0,end=len){const n=Math.max(2,Math.ceil(N*(end-start)/len)),v=[],idx=[];for(let i=0;i<=n;i++){const d=start+(end-start)*i/n;for(const x of [left,right]){const p=point(d,x,lift);v.push(p.x,p.y,p.z)}if(i<n){const k=i*2;idx.push(k,k+1,k+2,k+1,k+3,k+2)}}const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(v,3));g.setIndex(idx);g.computeVertexNormals();scene.add(mesh(g,color))}
 ribbon(-half-.5,half+.5,0xc5ac7d,-.12);ribbon(-half,half,0x55bfc9);for(const side of [-1,1]){ribbon(side*half-.18,side*half+.18,0xe5d4ae,.48)}
 const pads=[];for(let d=22,i=0;d<len-15;d+=24,i++){const x=(i%2?1:-1)*2.5;pads.push({d,x});ribbon(x-1.15,x+1.15,0xf2c552,.035,d,d+8)}
-for(let d=0;d<len;d+=4){for(const x of [-3.5,0,3.5])ribbon(x-.055,x+.055,0xb4e9e6,.025,d,Math.min(d+1.5,len))}
+for(const x of [-3.5,0,3.5])ribbon(x-.055,x+.055,0xb4e9e6,.025);
 for(let i=0;i<8;i++)ribbon(-half+i*half/4,-half+(i+1)*half/4,i%2?0x4b4038:0xffefd0,.06,len-2,len);
 const ground=mesh(new T.PlaneGeometry(500,500),0x78966c);ground.rotation.x=-Math.PI/2;ground.position.y=-5;scene.add(ground);
 let seed=17;const rnd=()=>{seed=(seed*1664525+1013904223)>>>0;return seed/4294967296};
