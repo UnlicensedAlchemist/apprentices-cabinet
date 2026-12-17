@@ -24,7 +24,7 @@ canvas{width:100%;height:100%;display:block;touch-action:none;user-select:none;-
 <main>
 <header><a class="control" href="../../index.html" aria-label="Return to Cabinet" title="Cabinet">⌂</a><div id="status" aria-label="Remaining opponents and crates"><span id="level"></span><span aria-hidden="true">🎭</span><span id="enemies">0</span><span aria-hidden="true">📦</span><span id="crates">0</span></div><button id="brief" aria-label="Case file" title="Case file">📜</button></header>
 <div class="stage">
-<canvas id="game" width="480" height="680" tabindex="0" aria-label="Midnight Inspector play area. Drag from the hero to a glowing perch, contractor or crate and release. You can also tap your destination. Keyboard: Tab to the game, arrows to choose a target, Enter to swing."></canvas>
+<canvas id="game" width="480" height="680" tabindex="0" aria-label="Midnight Inspector play area. Drag from the hero toward any wall or open space, contractor or crate and release. You can also tap your destination. Keyboard: Tab to the game, arrows to choose a target, Enter to swing."></canvas>
 <div id="panel" class="panel"><section class="sheet" aria-labelledby="heading"><div class="stamp" id="stamp">🌙</div><small id="caseNumber"></small><h1 id="heading"></h1><p id="message"></p><div class="actions"><button id="speak" aria-label="Read case aloud" title="Read aloud">🔊</button><button id="start" class="primary" aria-label="Play case" title="Play">▶</button></div></section></div>
 </div>
 <div id="announcement" class="sr" role="status" aria-live="polite"></div>
@@ -37,14 +37,14 @@ const cases=[
  {title:'The Suspicious Extension',brief:'Mrs. Blackberry went to bed in a two-story house. She awoke to discover a fourth floor. She does not have a third floor. The contractors have refused to explain.',safe:{x:350,y:610},perches:[[350,610],[125,510],[350,420],[125,315],[350,220],[125,120]],enemies:[[125,510],[350,420],[125,120]],crates:[[125,315],[350,220]],hazard:true}
 ];
 const COMPLETE='Property restored. Homeowner satisfied. No permits were recovered.';
-let level=0,hero,targets=[],hazards=[],effects=[],swing=null,aim=null,pointer=null,selected=-1,mode='brief',time=0,nextDrop=0,invincible=0,wonAt=null,last=0,dropIndex=0;
+let level=0,hero,resting=null,targets=[],hazards=[],effects=[],swing=null,aim=null,pointer=null,selected=-1,mode='brief',time=0,nextDrop=0,invincible=0,wonAt=null,last=0,dropIndex=0;
 const clamp=(n,min,max)=>Math.max(min,Math.min(max,n));
 const distance=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
 const pt=(x,y)=>({x,y});
 function announce(s){$('announcement').textContent=s}
 function clearInput(){aim=null;pointer=null;selected=-1}
 function init(index){
- level=index;const c=cases[level];hero={...c.safe};targets=[];
+ level=index;const c=cases[level];hero={...c.safe};resting=null;targets=[];
  for(const [x,y] of c.perches){const kind=c.enemies.some(p=>p[0]===x&&p[1]===y)?'enemy':c.crates.some(p=>p[0]===x&&p[1]===y)?'crate':'perch';targets.push({x,y,kind,done:false})}
  hazards=[];effects=[];swing=null;clearInput();time=0;nextDrop=4;invincible=0;wonAt=null;dropIndex=0;updateHud();showBrief();
 }
@@ -56,16 +56,26 @@ $('speak').onclick=()=>{if(!('speechSynthesis'in window))return;stopSpeech();con
 if(!('speechSynthesis'in window))$('speak').hidden=true;
 $('start').onclick=()=>{stopSpeech();if(mode==='complete'){init((level+1)%cases.length);return}mode='play';$('panel').classList.add('hidden');canvas.focus()};
 $('brief').onclick=()=>{if(mode==='play'&&wonAt===null)showBrief();else if(mode==='complete')showComplete()};
-function pick(p){let best=null,score=Infinity;for(const t of targets){if(t.kind==='perch'||t.done){if(distance(t,hero)<18)continue}const d=distance(t,p);if(d<score){best=t;score=d}}return best&&score<105?best:null}
-function startSwing(t){if(mode!=='play'||swing||wonAt!==null||!t||distance(hero,t)<8)return;const from={...hero},d=distance(from,t);swing={from,to:{x:t.x,y:t.y},target:t,elapsed:0,duration:clamp(d/730,.28,.72),kind:'swing',anchor:{x:t.x<240?75:405,y:Math.max(35,t.y-75)}};clearInput()}
-function impact(t){if(t.done||t.kind==='perch')return;t.done=true;effects.push({x:t.x,y:t.y,age:0,label:t.kind==='enemy'?'POW!':'CRACK!',kind:t.kind});announce(t.kind==='enemy'?'Contractor defeated!':'Crate smashed!');if(updateHud()===0){wonAt=time;hazards=[];announce('All construction removed!')}}
-function knock(){if(invincible>0||wonAt!==null)return;clearInput();const safe=cases[level].safe;swing={from:{...hero},to:{...safe},elapsed:0,duration:.57,kind:'fall'};invincible=2.1;effects.push({x:hero.x,y:hero.y,age:0,label:'BONK!',kind:'hit'});announce('Back to safety. Try again!')}
+function pick(p){
+ const y=clamp(p.y,48,620);
+ // Intentional wall destinations take priority, even beside a contractor.
+ if(p.x<=98)return {x:105,y,kind:'wall',side:-1};
+ if(p.x>=382)return {x:375,y,kind:'wall',side:1};
+ let best=null,score=Infinity;
+ for(const t of targets){if(t.done||t.kind==='perch')continue;const d=distance(t,p);if(d<score){best=t;score=d}}
+ if(best&&score<=42)return best;
+ // No predefined node is required: empty space is a valid hanging destination.
+ return {x:clamp(p.x,106,374),y,kind:'hang'};
+}
+function startSwing(t){if(mode!=='play'||swing||wonAt!==null||!t||distance(hero,t)<8)return;const from={...hero},d=distance(from,t);const anchor={x:t.x<240?86:394,y:Math.max(48,t.y-100)};resting=null;swing={from,to:{x:t.x,y:t.y},target:t,elapsed:0,duration:clamp(d/730,.28,.72),kind:'swing',anchor};clearInput()}
+function impact(t){if(t.done||(t.kind!=='enemy'&&t.kind!=='crate'))return;t.done=true;effects.push({x:t.x,y:t.y,age:0,label:t.kind==='enemy'?'POW!':'CRACK!',kind:t.kind});announce(t.kind==='enemy'?'Contractor defeated!':'Crate smashed!');if(updateHud()===0){wonAt=time;hazards=[];announce('All construction removed!')}}
+function knock(){if(invincible>0||wonAt!==null)return;clearInput();resting=null;const safe=cases[level].safe;swing={from:{...hero},to:{...safe},elapsed:0,duration:.57,kind:'fall'};invincible=2.1;effects.push({x:hero.x,y:hero.y,age:0,label:'BONK!',kind:'hit'});announce('Back to safety. Try again!')}
 function spawnHazard(){const active=targets.filter(t=>t.kind==='enemy'&&!t.done);if(!active.length)return;const target=active[dropIndex%active.length];dropIndex++;const x=target.x;hazards.push({x,y:Math.max(38,target.y-55),startY:Math.max(38,target.y-55),age:0,kind:dropIndex%2?'hammer':'bucket'});}
 function update(dt){
  if(mode!=='play')return;time+=dt;invincible=Math.max(0,invincible-dt);
- if(swing){const s=swing;s.elapsed+=dt;const u=clamp(s.elapsed/s.duration,0,1);const ease=u*u*(3-2*u);hero.x=s.from.x+(s.to.x-s.from.x)*ease;hero.y=s.from.y+(s.to.y-s.from.y)*ease-Math.sin(Math.PI*u)*(s.kind==='fall'?12:Math.min(54,distance(s.from,s.to)*.15));
- if(s.kind==='swing'){for(const t of targets){if(!t.done&&t.kind!=='perch'&&distance(hero,t)<29)impact(t)}}
- if(u>=1){hero={...s.to};swing=null;if(s.target)impact(s.target)}}
+ if(swing){const s=swing;s.elapsed+=dt;const u=clamp(s.elapsed/s.duration,0,1);const ease=u*u*(3-2*u);hero.x=s.from.x+(s.to.x-s.from.x)*ease;hero.y=clamp(s.from.y+(s.to.y-s.from.y)*ease-Math.sin(Math.PI*u)*(s.kind==='fall'?12:Math.min(54,distance(s.from,s.to)*.15)),40,620);
+ // A wall or empty-space swing is movement, not an unintended attack.
+ if(u>=1){hero={...s.to};swing=null;if(s.target){impact(s.target);if(s.target.kind==='wall')resting={kind:'wall',side:s.target.side};else if(s.target.kind==='hang')resting={kind:'hang',anchor:s.anchor};}}}
  if(cases[level].hazard&&time>=nextDrop&&wonAt===null){spawnHazard();nextDrop=time+3.2}
  for(const h of hazards){h.age+=dt;if(h.age>=1.15){const old=h.y;h.y+=dt*350;if(Math.abs(hero.x-h.x)<29&&hero.y>=old-28&&hero.y<=h.y+28&&invincible===0){h.age=99;knock()}}}
  hazards=hazards.filter(h=>h.age<99&&h.y<H+45);
@@ -84,7 +94,7 @@ function rect(x,y,w,h,c){ctx.fillStyle=c;ctx.fillRect(x,y,w,h)}
 function round(x,y,w,h,r,c){ctx.fillStyle=c;ctx.beginPath();ctx.roundRect(x,y,w,h,r);ctx.fill()}
 function text(s,x,y,size,c='#fff4d5'){ctx.fillStyle=c;ctx.font='bold '+size+'px system-ui';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(s,x,y)}
 function building(x,w,color){
- rect(x,152,w,528,color);rect(x,147,w,10,'#5e607c');for(let y=178;y<640;y+=96){for(let i=0;i<2;i++){const xx=x+12+i*(w/2-1);round(xx,y,25,43,4,'#29283f');round(xx+3,y+3,19,37,3,'#eac17d');line(xx+12.5,y+4,xx+12.5,y+39,'#78566b',2);line(xx+3,y+21,xx+22,y+21,'#78566b',2)}line(x,y+60,x+w,y+60,'#4a4868',2)}
+ rect(x,48,w,632,color);rect(x,43,w,10,'#5e607c');for(let y=74;y<640;y+=96){for(let i=0;i<2;i++){const xx=x+12+i*(w/2-1);round(xx,y,25,43,4,'#29283f');round(xx+3,y+3,19,37,3,'#eac17d');line(xx+12.5,y+4,xx+12.5,y+39,'#78566b',2);line(xx+3,y+21,xx+22,y+21,'#78566b',2)}line(x,y+60,x+w,y+60,'#4a4868',2)}
 }
 function background(){
  const g=ctx.createLinearGradient(0,0,0,H);g.addColorStop(0,'#171b3c');g.addColorStop(1,'#414666');rect(0,0,W,H,g);
@@ -99,7 +109,15 @@ function background(){
 function drawEnemy(t){const bob=Math.sin(time*6+t.y)*5;ctx.save();ctx.translate(t.x,t.y+bob);line(-8,5,-17,19,'#222c3b',7);line(8,5,18,18,'#222c3b',7);line(-10,-7,-21,-17+Math.sin(time*7+t.y)*8,'#ed985d',7);line(10,-7,21,-17-Math.sin(time*7+t.y)*8,'#ed985d',7);round(-13,-12,26,25,7,'#dc8657');rect(-12,-5,24,5,'#f9dc75');circle(0,-22,13,'#b9876e');round(-12,-26,24,9,4,'#342b4b');circle(-5,-22,2,'#fff0db');circle(5,-22,2,'#fff0db');round(-14,-34,28,8,4,'#f2bc56');round(-9,-40,18,12,5,'#f2bc56');ctx.restore()}
 function drawCrate(t){const x=t.x-19,y=t.y-20;round(x,y,38,39,3,'#a96c48');rect(x+4,y+4,30,31,'#d3a56f');line(x+5,y+5,x+33,y+34,'#8e523e',5);line(x+33,y+5,x+5,y+34,'#8e523e',5);ctx.strokeStyle='#6d4650';ctx.lineWidth=2;ctx.strokeRect(x,y,38,39)}
 function drawPerch(t){circle(t.x,t.y,9,'#b5b2df50');circle(t.x,t.y,4,'#e5dafb')}
-function drawHero(){ctx.save();ctx.translate(hero.x,hero.y);if(invincible>0&&Math.floor(time*10)%2)ctx.globalAlpha=.6;let tilt=swing&&swing.kind==='swing'?clamp((swing.to.x-swing.from.x)/300,-.5,.5):0;ctx.rotate(tilt);
+function drawHero(){ctx.save();ctx.translate(hero.x,hero.y);if(invincible>0&&Math.floor(time*10)%2)ctx.globalAlpha=.6;
+ if(resting?.kind==='wall'){
+ // Face the wall: bent knees and both hands braced on its edge.
+ ctx.scale(resting.side===-1?1:-1,1);
+ ctx.fillStyle='#9c72c7';ctx.beginPath();ctx.moveTo(4,-12);ctx.quadraticCurveTo(22,3,18,20);ctx.lineTo(-5,15);ctx.closePath();ctx.fill();
+ line(4,4,11,13,'#d0b7f6',7);line(11,13,-17,19,'#d0b7f6',6);line(-5,6,-11,12,'#d0b7f6',7);line(-11,12,-19,5,'#d0b7f6',6);
+ line(-5,-9,-18,-19,'#d0b7f6',6);line(6,-5,-17,-1,'#d0b7f6',6);round(-9,-13,20,23,8,'#383664');circle(-5,-7,4,'#e7bc69');round(-15,-31,27,26,11,'#c5b5eb');round(-15,-24,20,11,6,'#292d4b');circle(-9,-19,3.5,'#fcf4d7');ctx.restore();return;
+ }
+ let tilt=swing&&swing.kind==='swing'?clamp((swing.to.x-swing.from.x)/300,-.5,.5):0;ctx.rotate(tilt);
  // Original masked night inspector: short plum cape, brass clasp and moon visor.
  ctx.fillStyle='#9c72c7';ctx.beginPath();ctx.moveTo(-9,-12);ctx.quadraticCurveTo(-22,6,-20,25);ctx.lineTo(16,20);ctx.lineTo(10,-12);ctx.closePath();ctx.fill();
  line(-7,7,-13,19,'#d0b7f6',7);line(7,7,13,19,'#d0b7f6',7);line(-8,-8,-19,2,'#d0b7f6',6);line(8,-8,19,-14,'#d0b7f6',6);round(-10,-13,20,25,8,'#383664');circle(0,-7,4,'#e7bc69');round(-14,-34,28,28,11,'#c5b5eb');round(-12,-27,24,13,7,'#292d4b');circle(-5,-21,3.5,'#fcf4d7');circle(5,-21,3.5,'#fcf4d7');circle(19,-14,4,'#e0b96c');ctx.restore()}
@@ -108,7 +126,8 @@ function drawHazard(h){if(h.age<1.15){warning(h);return}ctx.save();ctx.translate
 function burst(e){const p=e.age/.85;ctx.save();ctx.globalAlpha=1-p;for(let i=0;i<8;i++){const a=i*Math.PI/4,r=7+p*46;circle(e.x+Math.cos(a)*r,e.y+Math.sin(a)*r,6+p*7,e.kind==='crate'?'#e1b57d':'#d8c9ed')}const cy=e.y-30-p*18;ctx.beginPath();for(let i=0;i<20;i++){const a=i*Math.PI/10,r=i%2?23:44;const x=e.x+Math.cos(a)*r,y=cy+Math.sin(a)*r*.6;i?ctx.lineTo(x,y):ctx.moveTo(x,y)}ctx.closePath();ctx.fillStyle='#ffe29a';ctx.fill();text(e.label,e.x,cy,17,'#522a47');ctx.restore()}
 function draw(){background();for(const t of targets){if(t.done||t.kind==='perch')drawPerch(t);else if(t.kind==='enemy')drawEnemy(t);else drawCrate(t)}
  if(swing&&swing.kind==='swing'){const a=swing.anchor;line(hero.x,hero.y-13,a.x,a.y,'#e5e6f7',3);circle(a.x,a.y,5,'#f7e8b4')}
- if(aim){const t=pick(aim.point),p=t||aim.point;ctx.setLineDash([7,7]);line(hero.x,hero.y-10,p.x,p.y,'#fff3cb',3);ctx.setLineDash([]);if(t){ctx.strokeStyle='#ffe4a0';ctx.lineWidth=4;ctx.beginPath();ctx.arc(t.x,t.y,32,0,Math.PI*2);ctx.stroke()}}
+ if(resting?.kind==='hang'){const a=resting.anchor;line(hero.x,hero.y-13,a.x,a.y,'#d7ddf1',2);circle(a.x,a.y,4,'#f7e8b4')}
+ if(aim){const t=pick(aim.point);ctx.setLineDash([7,7]);line(hero.x,hero.y-10,t.x,t.y,'#fff3cb',3);ctx.setLineDash([]);ctx.strokeStyle='#ffe4a0';ctx.lineWidth=3;ctx.beginPath();ctx.arc(t.x,t.y,t.kind==='enemy'||t.kind==='crate'?32:12,0,Math.PI*2);ctx.stroke()}
  if(selected>=0){const t=targets[selected];ctx.strokeStyle='#fff0a1';ctx.lineWidth=3;ctx.beginPath();ctx.arc(t.x,t.y,31,0,Math.PI*2);ctx.stroke()}
  for(const h of hazards)drawHazard(h);drawHero();for(const e of effects)burst(e);
  // Gentle visual hand cue, always available at the initial perch.
