@@ -28,7 +28,26 @@ function swingTo(t){drag(state('hero'),t);tick()}
 element('start').onclick();
 assert.equal(run('mode'),'play');
 assert.equal(run('updateHud()'),5);
+// Arbitrary wall coordinates, including places that were never perches.
+swingTo({x:30,y:370});
+assert.deepEqual(state('hero'),{x:105,y:370});
+assert.deepEqual(state('resting'),{kind:'wall',side:-1});
+assert.equal(run('updateHud()'),5);
+swingTo({x:452,y:285});
+assert.deepEqual(state('hero'),{x:375,y:285});
+assert.deepEqual(state('resting'),{kind:'wall',side:1});
+assert.equal(run('updateHud()'),5);
+// Blank air has an exact reachable destination, supported by a visible web.
+swingTo({x:240,y:390});
+assert.deepEqual(state('hero'),{x:240,y:390});
+assert.equal(run('resting.kind'),'hang');
+assert.equal(run('updateHud()'),5);
+// Edge releases stay within the playfield.
+swingTo({x:20,y:-100});
+assert.deepEqual(state('hero'),{x:105,y:48});
+assert.equal(run('resting.kind'),'wall');
 const e=target('enemy');swingTo(e);
+assert.equal(run('resting'),null);
 assert.equal(run('targets.filter(t=>t.kind==="enemy"&&t.done).length'),1);
 const b=target('crate');swingTo(b);
 assert.ok(run('targets.some(t=>t.kind==="crate"&&t.done)'));
@@ -46,6 +65,7 @@ tick(1);
 assert.equal(run('swing.kind'),'fall');
 tick(20);
 assert.deepEqual(state('hero'),state('cases[level].safe'));
+assert.equal(run('resting'),null);
 assert.equal(run('updateHud()'),progress);
 assert.ok(run('invincible>0'));
 tick(40);
@@ -60,4 +80,4 @@ assert.deepEqual(state('hero'),before);
 while(run('wonAt===null')){const t=target('enemy')||target('crate');assert.ok(t);swingTo(t)}
 tick(30);assert.equal(run('mode'),'complete');
 element('start').onclick();assert.equal(run('level'),0);
-console.log('PASS: drag and release, combat, crates, both cases, tool collision, repeated recovery, preserved progress, cancellation, replay.');
+console.log('PASS: arbitrary wall clinging, free hanging, edge bounds, drag and release, combat, crates, both cases, tool collision, repeated recovery, preserved progress, cancellation, replay.');
