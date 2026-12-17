@@ -137,11 +137,13 @@ function building(x,w,color){
  const name=x===0?'wall-left':'wall-right';
  if(ready(name)){
   const tileH=w*art[name].naturalHeight/art[name].naturalWidth;
-  ctx.save();ctx.beginPath();ctx.rect(x,48,w,H-48);ctx.clip();
-  for(let y=48;y<H;y+=tileH)ctx.drawImage(art[name],x,y,w,tileH);
+  ctx.save();ctx.beginPath();ctx.rect(x,0,w,H);ctx.clip();
+  // Continue past the viewport and stagger the two elevations by roughly half a story.
+  const start=-tileH*(x===0?.12:.28);
+  for(let y=start;y<H;y+=tileH)ctx.drawImage(art[name],x,y,w,tileH);
   ctx.restore();return;
  }
- rect(x,48,w,632,color);rect(x,43,w,10,'#5e607c');for(let y=74;y<640;y+=96){for(let i=0;i<2;i++){const xx=x+12+i*(w/2-1);round(xx,y,25,43,4,'#29283f');round(xx+3,y+3,19,37,3,'#eac17d');line(xx+12.5,y+4,xx+12.5,y+39,'#78566b',2);line(xx+3,y+21,xx+22,y+21,'#78566b',2)}line(x,y+60,x+w,y+60,'#4a4868',2)}
+ rect(x,0,w,H,color);for(let y=x===0?25:-23;y<640;y+=96){for(let i=0;i<2;i++){const xx=x+12+i*(w/2-1);round(xx,y,25,43,4,'#29283f');round(xx+3,y+3,19,37,3,'#eac17d');line(xx+12.5,y+4,xx+12.5,y+39,'#78566b',2);line(xx+3,y+21,xx+22,y+21,'#78566b',2)}line(x,y+60,x+w,y+60,'#4a4868',2)}
 }
 function background(){
  if(!sprite('sky',0,0,W,H)){
