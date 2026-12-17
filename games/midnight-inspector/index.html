@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#15182d">
+<title>No Permit, No Mercy • The Midnight Inspector</title>
+<style>
+*{box-sizing:border-box}html,body{margin:0;min-height:100%;background:#111526;color:#fff2d9;font-family:system-ui,sans-serif}body{overscroll-behavior:none}
+main{width:min(100%,520px);margin:auto;min-height:100dvh;display:flex;flex-direction:column;align-items:center;padding: max(6px,env(safe-area-inset-top)) 8px max(8px,env(safe-area-inset-bottom));gap:6px}
+header{width:100%;display:flex;align-items:center;gap:8px;justify-content:space-between}
+button,a.control{border:1px solid #817d9e;background:#272b49;color:#fff2d9;border-radius:14px;min-width:48px;min-height:48px;font:700 25px system-ui;display:grid;place-items:center;text-decoration:none;cursor:pointer;touch-action:manipulation}
+button:focus-visible,a:focus-visible{outline:3px solid #ffe39b;outline-offset:3px}button:active,a.control:active{background:#4b4771}
+#status{display:flex;gap:8px;align-items:center;justify-content:center;flex:1;font-size:19px;white-space:nowrap;font-weight:800;font-variant-numeric:tabular-nums}
+#level{font-size:13px;color:#ccbce8}.stage{position:relative;width:min(100%,calc((100dvh - 84px)*480/680));aspect-ratio:480/680;overflow:hidden;border-radius:16px;box-shadow:0 0 0 1px #454a73,0 12px 35px #0004;background:#202440}
+canvas{width:100%;height:100%;display:block;touch-action:none;user-select:none;-webkit-user-select:none}
+.panel{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:#10162bb5;padding:18px;overflow:auto}
+.sheet{width:min(100%,350px);padding:20px;border:2px solid #d1b57e;border-radius:18px;background:#f3e6c9;color:#342c44;text-align:center;box-shadow:0 12px 35px #0006}
+.sheet small{font-weight:800;letter-spacing:.1em;color:#76664f}.sheet h1{font:700 clamp(20px,5vw,30px) Georgia,serif;margin:8px 0}.sheet p{font:16px/1.35 Georgia,serif;margin:8px 0 14px}.sheet .actions{display:flex;gap:10px;justify-content:center}.sheet button{font-size:30px;min-width:66px;min-height:60px;background:#4c4b79;border:2px solid #282644}.sheet button.primary{background:#347b70;border-color:#235b52;flex:1}.stamp{font-size:38px;line-height:1.2}.hidden{display:none}.sr{position:absolute;width:1px;height:1px;clip-path:inset(50%);overflow:hidden;white-space:nowrap}
+@media(max-height:440px) and (orientation:landscape){main{height:100dvh;flex-direction:row;width:auto;justify-content:center}header{width:68px;flex-direction:column}#status{flex-direction:column;font-size:15px}.stage{width:min(65vw,calc((100dvh - 20px)*480/680))}.sheet{padding:8px}.sheet p{font-size:12px}.sheet h1{font-size:18px}.sheet button{min-height:38px}.stamp{font-size:22px}}
+</style>
+</head>
+<body>
+<main>
+<header><a class="control" href="../../index.html" aria-label="Return to Cabinet" title="Cabinet">⌂</a><div id="status" aria-label="Remaining opponents and crates"><span id="level"></span><span aria-hidden="true">🎭</span><span id="enemies">0</span><span aria-hidden="true">📦</span><span id="crates">0</span></div><button id="brief" aria-label="Case file" title="Case file">📜</button></header>
+<div class="stage">
+<canvas id="game" width="480" height="680" tabindex="0" aria-label="Midnight Inspector play area. Drag from the hero to a glowing perch, contractor or crate and release. You can also tap your destination. Keyboard: Tab to the game, arrows to choose a target, Enter to swing."></canvas>
+<div id="panel" class="panel"><section class="sheet" aria-labelledby="heading"><div class="stamp" id="stamp">🌙</div><small id="caseNumber"></small><h1 id="heading"></h1><p id="message"></p><div class="actions"><button id="speak" aria-label="Read case aloud" title="Read aloud">🔊</button><button id="start" class="primary" aria-label="Play case" title="Play">▶</button></div></section></div>
+</div>
+<div id="announcement" class="sr" role="status" aria-live="polite"></div>
+</main>
+<script>
+'use strict';
+const W=480,H=680,canvas=document.getElementById('game'),ctx=canvas.getContext('2d'),$=id=>document.getElementById(id);
+const cases=[
+ {title:'14 Moonflower Lane',brief:'An unauthorized third floor has been detected at 14 Moonflower Lane. The homeowners were not consulted. The contractors have declined to provide documentation. Inspector dispatched.',safe:{x:125,y:610},perches:[[125,610],[350,530],[125,430],[350,340],[125,230],[350,125]],enemies:[[350,530],[125,430],[350,125]],crates:[[350,340],[125,230]],hazard:false},
+ {title:'The Suspicious Extension',brief:'Mrs. Blackberry went to bed in a two-story house. She awoke to discover a fourth floor. She does not have a third floor. The contractors have refused to explain.',safe:{x:350,y:610},perches:[[350,610],[125,510],[350,420],[125,315],[350,220],[125,120]],enemies:[[125,510],[350,420],[125,120]],crates:[[125,315],[350,220]],hazard:true}
+];
+const COMPLETE='Property restored. Homeowner satisfied. No permits were recovered.';
+let level=0,hero,targets=[],hazards=[],effects=[],swing=null,aim=null,pointer=null,selected=-1,mode='brief',time=0,nextDrop=0,invincible=0,wonAt=null,last=0,dropIndex=0;
+const clamp=(n,min,max)=>Math.max(min,Math.min(max,n));
+const distance=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
+const pt=(x,y)=>({x,y});
+function announce(s){$('announcement').textContent=s}
+function clearInput(){aim=null;pointer=null;selected=-1}
+function init(index){
+ level=index;const c=cases[level];hero={...c.safe};targets=[];
+ for(const [x,y] of c.perches){const kind=c.enemies.some(p=>p[0]===x&&p[1]===y)?'enemy':c.crates.some(p=>p[0]===x&&p[1]===y)?'crate':'perch';targets.push({x,y,kind,done:false})}
+ hazards=[];effects=[];swing=null;clearInput();time=0;nextDrop=4;invincible=0;wonAt=null;dropIndex=0;updateHud();showBrief();
+}
+function updateHud(){const e=targets.filter(t=>t.kind==='enemy'&&!t.done).length,b=targets.filter(t=>t.kind==='crate'&&!t.done).length;$('enemies').textContent=e;$('crates').textContent=b;$('level').textContent=(level+1)+'/'+cases.length;return e+b}
+function showBrief(){mode='brief';clearInput();$('panel').classList.remove('hidden');$('stamp').textContent='🌙';$('caseNumber').textContent='CASE FILE '+String(level+1).padStart(3,'0');$('heading').textContent=cases[level].title;$('message').textContent=cases[level].brief;$('start').textContent='▶';$('start').setAttribute('aria-label','Play case');$('start').focus()}
+function showComplete(){mode='complete';clearInput();$('panel').classList.remove('hidden');$('stamp').textContent='🏠 ✓';$('caseNumber').textContent='CASE CLOSED';$('heading').textContent='Property restored';$('message').textContent=COMPLETE;$('start').textContent=level+1<cases.length?'➜':'↻';$('start').setAttribute('aria-label',level+1<cases.length?'Next case':'Play again');$('start').focus();announce(COMPLETE)}
+function stopSpeech(){if('speechSynthesis'in window)window.speechSynthesis.cancel()}
+$('speak').onclick=()=>{if(!('speechSynthesis'in window))return;stopSpeech();const utter=new SpeechSynthesisUtterance(($('heading').textContent+'. '+$('message').textContent));utter.rate=.9;window.speechSynthesis.speak(utter)};
+if(!('speechSynthesis'in window))$('speak').hidden=true;
+$('start').onclick=()=>{stopSpeech();if(mode==='complete'){init((level+1)%cases.length);return}mode='play';$('panel').classList.add('hidden');canvas.focus()};
+$('brief').onclick=()=>{if(mode==='play'&&wonAt===null)showBrief();else if(mode==='complete')showComplete()};
+function pick(p){let best=null,score=Infinity;for(const t of targets){if(t.kind==='perch'||t.done){if(distance(t,hero)<18)continue}const d=distance(t,p);if(d<score){best=t;score=d}}return best&&score<105?best:null}
+function startSwing(t){if(mode!=='play'||swing||wonAt!==null||!t||distance(hero,t)<8)return;const from={...hero},d=distance(from,t);swing={from,to:{x:t.x,y:t.y},target:t,elapsed:0,duration:clamp(d/730,.28,.72),kind:'swing',anchor:{x:t.x<240?75:405,y:Math.max(35,t.y-75)}};clearInput()}
+function impact(t){if(t.done||t.kind==='perch')return;t.done=true;effects.push({x:t.x,y:t.y,age:0,label:t.kind==='enemy'?'POW!':'CRACK!',kind:t.kind});announce(t.kind==='enemy'?'Contractor defeated!':'Crate smashed!');if(updateHud()===0){wonAt=time;hazards=[];announce('All construction removed!')}}
+function knock(){if(invincible>0||wonAt!==null)return;clearInput();const safe=cases[level].safe;swing={from:{...hero},to:{...safe},elapsed:0,duration:.57,kind:'fall'};invincible=2.1;effects.push({x:hero.x,y:hero.y,age:0,label:'BONK!',kind:'hit'});announce('Back to safety. Try again!')}
+function spawnHazard(){const active=targets.filter(t=>t.kind==='enemy'&&!t.done);if(!active.length)return;const target=active[dropIndex%active.length];dropIndex++;const x=target.x;hazards.push({x,y:Math.max(38,target.y-55),startY:Math.max(38,target.y-55),age:0,kind:dropIndex%2?'hammer':'bucket'});}
+function update(dt){
+ if(mode!=='play')return;time+=dt;invincible=Math.max(0,invincible-dt);
+ if(swing){const s=swing;s.elapsed+=dt;const u=clamp(s.elapsed/s.duration,0,1);const ease=u*u*(3-2*u);hero.x=s.from.x+(s.to.x-s.from.x)*ease;hero.y=s.from.y+(s.to.y-s.from.y)*ease-Math.sin(Math.PI*u)*(s.kind==='fall'?12:Math.min(54,distance(s.from,s.to)*.15));
+ if(s.kind==='swing'){for(const t of targets){if(!t.done&&t.kind!=='perch'&&distance(hero,t)<29)impact(t)}}
+ if(u>=1){hero={...s.to};swing=null;if(s.target)impact(s.target)}}
+ if(cases[level].hazard&&time>=nextDrop&&wonAt===null){spawnHazard();nextDrop=time+3.2}
+ for(const h of hazards){h.age+=dt;if(h.age>=1.15){const old=h.y;h.y+=dt*350;if(Math.abs(hero.x-h.x)<29&&hero.y>=old-28&&hero.y<=h.y+28&&invincible===0){h.age=99;knock()}}}
+ hazards=hazards.filter(h=>h.age<99&&h.y<H+45);
+ for(const e of effects)e.age+=dt;effects=effects.filter(e=>e.age<.85);
+ if(wonAt!==null&&time-wonAt>1.0)showComplete();
+}
+function coord(e){const r=canvas.getBoundingClientRect();return pt((e.clientX-r.left)*W/r.width,(e.clientY-r.top)*H/r.height)}
+canvas.addEventListener('pointerdown',e=>{if(mode!=='play'||swing||wonAt!==null||pointer!==null||e.button!==0)return;e.preventDefault();pointer=e.pointerId;canvas.setPointerCapture(e.pointerId);aim={point:coord(e),origin:coord(e)};selected=-1});
+canvas.addEventListener('pointermove',e=>{if(pointer===e.pointerId&&aim){aim.point=coord(e);e.preventDefault()}});
+canvas.addEventListener('pointerup',e=>{if(pointer!==e.pointerId)return;const t=pick(coord(e));clearInput();if(t)startSwing(t);e.preventDefault()});
+canvas.addEventListener('pointercancel',e=>{if(pointer===e.pointerId)clearInput()});canvas.addEventListener('lostpointercapture',e=>{if(pointer===e.pointerId)clearInput()});
+canvas.addEventListener('keydown',e=>{if(mode!=='play'||swing)return;if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.key)){e.preventDefault();const dir=e.key==='ArrowUp'||e.key==='ArrowLeft'?-1:1;selected=selected<0?(dir===1?0:targets.length-1):(selected+dir+targets.length)%targets.length;announce('Selected '+(targets[selected].done?'perch':targets[selected].kind))}else if((e.key==='Enter'||e.key===' ')&&selected>=0){e.preventDefault();startSwing(targets[selected])}});
+function line(x1,y1,x2,y2,color,width=2){ctx.strokeStyle=color;ctx.lineWidth=width;ctx.lineCap='round';ctx.beginPath();ctx.moveTo(x1,y1);ctx.lineTo(x2,y2);ctx.stroke()}
+function circle(x,y,r,c){ctx.fillStyle=c;ctx.beginPath();ctx.arc(x,y,r,0,Math.PI*2);ctx.fill()}
+function rect(x,y,w,h,c){ctx.fillStyle=c;ctx.fillRect(x,y,w,h)}
+function round(x,y,w,h,r,c){ctx.fillStyle=c;ctx.beginPath();ctx.roundRect(x,y,w,h,r);ctx.fill()}
+function text(s,x,y,size,c='#fff4d5'){ctx.fillStyle=c;ctx.font='bold '+size+'px system-ui';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(s,x,y)}
+function building(x,w,color){
+ rect(x,152,w,528,color);rect(x,147,w,10,'#5e607c');for(let y=178;y<640;y+=96){for(let i=0;i<2;i++){const xx=x+12+i*(w/2-1);round(xx,y,25,43,4,'#29283f');round(xx+3,y+3,19,37,3,'#eac17d');line(xx+12.5,y+4,xx+12.5,y+39,'#78566b',2);line(xx+3,y+21,xx+22,y+21,'#78566b',2)}line(x,y+60,x+w,y+60,'#4a4868',2)}
+}
+function background(){
+ const g=ctx.createLinearGradient(0,0,0,H);g.addColorStop(0,'#171b3c');g.addColorStop(1,'#414666');rect(0,0,W,H,g);
+ circle(242,58,30,'#f5dfaa');circle(255,49,29,'#171b3c');for(let i=0;i<28;i++){const x=(i*97+39)%W,y=(i*59+10)%290;circle(x,y,1+(i%3)*.5,'#e4dbb5')}
+ for(let i=0;i<8;i++){const h=155+(i*71)%180;rect(i*64, H-h,60,h,'#313957')}
+ building(0,86,'#52506f');building(394,86,'#4a4a6b');
+ rect(0,644,W,36,'#292b43');line(0,644,W,644,'#69667e',4);
+ for(const t of targets){const left=t.x<240,w=74,xx=left?84:322,yy=t.y+26;round(xx,yy,w,9,3,'#d5a770');line(xx+4,yy+10,xx+w-6,yy+10,'#6e5061',3);line(left?84:396,yy+29,left?xx+w-10:xx+10,yy+9,'#a38373',3);
+ if(!t.done&&t.kind!=='perch'){line(left?88:392,t.y-47,left?88:392,yy,'#ca9d6b',4);line(left?88:392,t.y-47,left?xx+w:xx,t.y-47,'#ca9d6b',4)}
+ }
+}
+function drawEnemy(t){const bob=Math.sin(time*6+t.y)*5;ctx.save();ctx.translate(t.x,t.y+bob);line(-8,5,-17,19,'#222c3b',7);line(8,5,18,18,'#222c3b',7);line(-10,-7,-21,-17+Math.sin(time*7+t.y)*8,'#ed985d',7);line(10,-7,21,-17-Math.sin(time*7+t.y)*8,'#ed985d',7);round(-13,-12,26,25,7,'#dc8657');rect(-12,-5,24,5,'#f9dc75');circle(0,-22,13,'#b9876e');round(-12,-26,24,9,4,'#342b4b');circle(-5,-22,2,'#fff0db');circle(5,-22,2,'#fff0db');round(-14,-34,28,8,4,'#f2bc56');round(-9,-40,18,12,5,'#f2bc56');ctx.restore()}
+function drawCrate(t){const x=t.x-19,y=t.y-20;round(x,y,38,39,3,'#a96c48');rect(x+4,y+4,30,31,'#d3a56f');line(x+5,y+5,x+33,y+34,'#8e523e',5);line(x+33,y+5,x+5,y+34,'#8e523e',5);ctx.strokeStyle='#6d4650';ctx.lineWidth=2;ctx.strokeRect(x,y,38,39)}
+function drawPerch(t){circle(t.x,t.y,9,'#b5b2df50');circle(t.x,t.y,4,'#e5dafb')}
+function drawHero(){ctx.save();ctx.translate(hero.x,hero.y);if(invincible>0&&Math.floor(time*10)%2)ctx.globalAlpha=.6;let tilt=swing&&swing.kind==='swing'?clamp((swing.to.x-swing.from.x)/300,-.5,.5):0;ctx.rotate(tilt);
+ // Original masked night inspector: short plum cape, brass clasp and moon visor.
+ ctx.fillStyle='#9c72c7';ctx.beginPath();ctx.moveTo(-9,-12);ctx.quadraticCurveTo(-22,6,-20,25);ctx.lineTo(16,20);ctx.lineTo(10,-12);ctx.closePath();ctx.fill();
+ line(-7,7,-13,19,'#d0b7f6',7);line(7,7,13,19,'#d0b7f6',7);line(-8,-8,-19,2,'#d0b7f6',6);line(8,-8,19,-14,'#d0b7f6',6);round(-10,-13,20,25,8,'#383664');circle(0,-7,4,'#e7bc69');round(-14,-34,28,28,11,'#c5b5eb');round(-12,-27,24,13,7,'#292d4b');circle(-5,-21,3.5,'#fcf4d7');circle(5,-21,3.5,'#fcf4d7');circle(19,-14,4,'#e0b96c');ctx.restore()}
+function warning(h){const p=.6+.4*Math.sin(time*14);ctx.globalAlpha=p;line(h.x,h.startY+15,h.x,H-36,'#f5b15c77',3);circle(h.x,h.startY,17,'#edb768');text('!',h.x,h.startY,24,'#382b35');ctx.globalAlpha=1}
+function drawHazard(h){if(h.age<1.15){warning(h);return}ctx.save();ctx.translate(h.x,h.y);ctx.rotate(h.age*5);if(h.kind==='hammer'){line(0,-6,0,18,'#b68655',7);round(-14,-13,28,12,3,'#b6c3d0')}else{round(-13,-12,26,24,4,'#de9d70');line(-12,-9,12,-9,'#fff1c8',3);ctx.strokeStyle='#d6dfeb';ctx.lineWidth=3;ctx.beginPath();ctx.arc(0,-10,11,Math.PI,0);ctx.stroke()}ctx.restore()}
+function burst(e){const p=e.age/.85;ctx.save();ctx.globalAlpha=1-p;for(let i=0;i<8;i++){const a=i*Math.PI/4,r=7+p*46;circle(e.x+Math.cos(a)*r,e.y+Math.sin(a)*r,6+p*7,e.kind==='crate'?'#e1b57d':'#d8c9ed')}const cy=e.y-30-p*18;ctx.beginPath();for(let i=0;i<20;i++){const a=i*Math.PI/10,r=i%2?23:44;const x=e.x+Math.cos(a)*r,y=cy+Math.sin(a)*r*.6;i?ctx.lineTo(x,y):ctx.moveTo(x,y)}ctx.closePath();ctx.fillStyle='#ffe29a';ctx.fill();text(e.label,e.x,cy,17,'#522a47');ctx.restore()}
+function draw(){background();for(const t of targets){if(t.done||t.kind==='perch')drawPerch(t);else if(t.kind==='enemy')drawEnemy(t);else drawCrate(t)}
+ if(swing&&swing.kind==='swing'){const a=swing.anchor;line(hero.x,hero.y-13,a.x,a.y,'#e5e6f7',3);circle(a.x,a.y,5,'#f7e8b4')}
+ if(aim){const t=pick(aim.point),p=t||aim.point;ctx.setLineDash([7,7]);line(hero.x,hero.y-10,p.x,p.y,'#fff3cb',3);ctx.setLineDash([]);if(t){ctx.strokeStyle='#ffe4a0';ctx.lineWidth=4;ctx.beginPath();ctx.arc(t.x,t.y,32,0,Math.PI*2);ctx.stroke()}}
+ if(selected>=0){const t=targets[selected];ctx.strokeStyle='#fff0a1';ctx.lineWidth=3;ctx.beginPath();ctx.arc(t.x,t.y,31,0,Math.PI*2);ctx.stroke()}
+ for(const h of hazards)drawHazard(h);drawHero();for(const e of effects)burst(e);
+ // Gentle visual hand cue, always available at the initial perch.
+ if(mode==='play'&&time<5&&!swing&&!aim&&targets.every(t=>!t.done)){const t=targets.find(t=>t.kind==='enemy');const p=(time%1.5)/1.5;ctx.setLineDash([4,8]);line(hero.x,hero.y-15,t.x,t.y,'#f9eac078',2);ctx.setLineDash([]);const x=hero.x+(t.x-hero.x)*p,y=hero.y+(t.y-hero.y)*p;circle(x,y,12,'#f9eac050');text('☝',x,y,23)}
+ if(wonAt!==null){circle(240,330,36,'#438c79');text('✓',240,330,47)}
+}
+function frame(now){const dt=last?Math.min(.05,(now-last)/1000):0;last=now;update(dt);draw();requestAnimationFrame(frame)}
+document.addEventListener('visibilitychange',()=>{last=0;clearInput();if(document.hidden)stopSpeech()});
+init(0);requestAnimationFrame(frame);
+</script>
+</body>
+</html>
