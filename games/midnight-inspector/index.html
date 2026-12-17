@@ -65,9 +65,10 @@ function pick(p){
  for(const t of targets){if(t.done||t.kind==='perch')continue;const d=distance(t,p);if(d<score){best=t;score=d}}
  if(best&&score<=42)return best;
  // No predefined node is required: empty space is a valid hanging destination.
- return {x:clamp(p.x,106,374),y,kind:'hang'};
+ return {x:clamp(p.x,106,374),y:clamp(p.y+32,48,620),kind:'hang'};
 }
-function startSwing(t){if(mode!=='play'||swing||wonAt!==null||!t||distance(hero,t)<8)return;const from={...hero},d=distance(from,t);const anchor={x:t.x<240?86:394,y:Math.max(48,t.y-100)};resting=null;swing={from,to:{x:t.x,y:t.y},target:t,elapsed:0,duration:clamp(d/730,.28,.72),kind:'swing',anchor};clearInput()}
+function webPoint(p){return {x:clamp(p.x,0,W),y:clamp(p.y,0,H)}}
+function startSwing(t,release=t){if(mode!=='play'||swing||wonAt!==null||!t||distance(hero,t)<8)return;const from={...hero},d=distance(from,t);const anchor=webPoint(release);resting=null;swing={from,to:{x:t.x,y:t.y},target:t,elapsed:0,duration:clamp(d/730,.28,.72),kind:'swing',anchor};clearInput()}
 function impact(t){if(t.done||(t.kind!=='enemy'&&t.kind!=='crate'))return;t.done=true;effects.push({x:t.x,y:t.y,age:0,label:t.kind==='enemy'?'POW!':'CRACK!',kind:t.kind});announce(t.kind==='enemy'?'Contractor defeated!':'Crate smashed!');if(updateHud()===0){wonAt=time;hazards=[];announce('All construction removed!')}}
 function knock(){if(invincible>0||wonAt!==null)return;clearInput();resting=null;const safe=cases[level].safe;swing={from:{...hero},to:{...safe},elapsed:0,duration:.57,kind:'fall'};invincible=2.1;effects.push({x:hero.x,y:hero.y,age:0,label:'BONK!',kind:'hit'});announce('Back to safety. Try again!')}
 function spawnHazard(){const active=targets.filter(t=>t.kind==='enemy'&&!t.done);if(!active.length)return;const target=active[dropIndex%active.length];dropIndex++;const x=target.x;hazards.push({x,y:Math.max(38,target.y-55),startY:Math.max(38,target.y-55),age:0,kind:dropIndex%2?'hammer':'bucket'});}
@@ -85,7 +86,7 @@ function update(dt){
 function coord(e){const r=canvas.getBoundingClientRect();return pt((e.clientX-r.left)*W/r.width,(e.clientY-r.top)*H/r.height)}
 canvas.addEventListener('pointerdown',e=>{if(mode!=='play'||swing||wonAt!==null||pointer!==null||e.button!==0)return;e.preventDefault();pointer=e.pointerId;canvas.setPointerCapture(e.pointerId);aim={point:coord(e),origin:coord(e)};selected=-1});
 canvas.addEventListener('pointermove',e=>{if(pointer===e.pointerId&&aim){aim.point=coord(e);e.preventDefault()}});
-canvas.addEventListener('pointerup',e=>{if(pointer!==e.pointerId)return;const t=pick(coord(e));clearInput();if(t)startSwing(t);e.preventDefault()});
+canvas.addEventListener('pointerup',e=>{if(pointer!==e.pointerId)return;const release=webPoint(coord(e)),t=pick(release);clearInput();if(t)startSwing(t,release);e.preventDefault()});
 canvas.addEventListener('pointercancel',e=>{if(pointer===e.pointerId)clearInput()});canvas.addEventListener('lostpointercapture',e=>{if(pointer===e.pointerId)clearInput()});
 canvas.addEventListener('keydown',e=>{if(mode!=='play'||swing)return;if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.key)){e.preventDefault();const dir=e.key==='ArrowUp'||e.key==='ArrowLeft'?-1:1;selected=selected<0?(dir===1?0:targets.length-1):(selected+dir+targets.length)%targets.length;announce('Selected '+(targets[selected].done?'perch':targets[selected].kind))}else if((e.key==='Enter'||e.key===' ')&&selected>=0){e.preventDefault();startSwing(targets[selected])}});
 function line(x1,y1,x2,y2,color,width=2){ctx.strokeStyle=color;ctx.lineWidth=width;ctx.lineCap='round';ctx.beginPath();ctx.moveTo(x1,y1);ctx.lineTo(x2,y2);ctx.stroke()}
@@ -126,8 +127,8 @@ function drawHazard(h){if(h.age<1.15){warning(h);return}ctx.save();ctx.translate
 function burst(e){const p=e.age/.85;ctx.save();ctx.globalAlpha=1-p;for(let i=0;i<8;i++){const a=i*Math.PI/4,r=7+p*46;circle(e.x+Math.cos(a)*r,e.y+Math.sin(a)*r,6+p*7,e.kind==='crate'?'#e1b57d':'#d8c9ed')}const cy=e.y-30-p*18;ctx.beginPath();for(let i=0;i<20;i++){const a=i*Math.PI/10,r=i%2?23:44;const x=e.x+Math.cos(a)*r,y=cy+Math.sin(a)*r*.6;i?ctx.lineTo(x,y):ctx.moveTo(x,y)}ctx.closePath();ctx.fillStyle='#ffe29a';ctx.fill();text(e.label,e.x,cy,17,'#522a47');ctx.restore()}
 function draw(){background();for(const t of targets){if(t.done||t.kind==='perch')drawPerch(t);else if(t.kind==='enemy')drawEnemy(t);else drawCrate(t)}
  if(swing&&swing.kind==='swing'){const a=swing.anchor;line(hero.x,hero.y-13,a.x,a.y,'#e5e6f7',3);circle(a.x,a.y,5,'#f7e8b4')}
- if(resting?.kind==='hang'){const a=resting.anchor;line(hero.x,hero.y-13,a.x,a.y,'#d7ddf1',2);circle(a.x,a.y,4,'#f7e8b4')}
- if(aim){const t=pick(aim.point);ctx.setLineDash([7,7]);line(hero.x,hero.y-10,t.x,t.y,'#fff3cb',3);ctx.setLineDash([]);ctx.strokeStyle='#ffe4a0';ctx.lineWidth=3;ctx.beginPath();ctx.arc(t.x,t.y,t.kind==='enemy'||t.kind==='crate'?32:12,0,Math.PI*2);ctx.stroke()}
+ if(resting?.kind==='hang'){const a=resting.anchor;line(hero.x,hero.y-13,a.x,a.y,'#d7ddf1',2);circle(a.x,a.y,5,'#f7e8b4')}
+ if(aim){const a=webPoint(aim.point),t=pick(a);ctx.setLineDash([7,7]);line(hero.x,hero.y-13,a.x,a.y,'#fff3cb',3);ctx.setLineDash([]);circle(a.x,a.y,5,'#f7e8b4');if(t.kind==='enemy'||t.kind==='crate'){ctx.strokeStyle='#ffe4a0';ctx.lineWidth=2;ctx.beginPath();ctx.arc(t.x,t.y,32,0,Math.PI*2);ctx.stroke()}}
  if(selected>=0){const t=targets[selected];ctx.strokeStyle='#fff0a1';ctx.lineWidth=3;ctx.beginPath();ctx.arc(t.x,t.y,31,0,Math.PI*2);ctx.stroke()}
  for(const h of hazards)drawHazard(h);drawHero();for(const e of effects)burst(e);
  // Gentle visual hand cue, always available at the initial perch.
