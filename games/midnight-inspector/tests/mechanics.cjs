@@ -7,8 +7,8 @@ const html = fs.readFileSync(path.join(__dirname, '../index.html'), 'utf8');
 const code = html.match(/<script>([\s\S]+)<\/script>/)[1];
 const events = {};
 const elements = new Map();
-const arcs=[];
-const drawing = new Proxy({}, {get(_,key){return key==='createLinearGradient'?()=>({addColorStop(){}}):key==='arc'?(...args)=>arcs.push(args):()=>{}}});
+const arcs=[],images=[];
+const drawing = new Proxy({}, {get(_,key){return key==='createLinearGradient'?()=>({addColorStop(){}}):key==='arc'?(...args)=>arcs.push(args):key==='drawImage'?(...args)=>images.push(args):()=>{}}});
 function element(id){
  if(!elements.has(id)) elements.set(id,{textContent:'',classList:{add(){},remove(){}},setAttribute(){},focus(){},getContext:()=>drawing,addEventListener:(name,fn)=>events[name]=fn,setPointerCapture(){},getBoundingClientRect:()=>({left:0,top:0,width:480,height:680})});
  return elements.get(id);
@@ -89,3 +89,15 @@ const progress=run('updateHud()');tick(1);assert.ok(run('falling'));tick(45);ass
 for(let i=0;i<3;i++){tick(50);run('hazards=[{x:hero.x,y:hero.y-10,startY:hero.y-10,age:1.2,kind:"bucket"}]');tick(1);assert.ok(run('falling'));tick(50);assert.equal(run('mode'),'play');assert.equal(run('updateHud()'),progress)}
 const before=state('hero');events.pointerdown({pointerId:4,button:0,clientX:before.x,clientY:before.y,preventDefault(){}});events.pointercancel({pointerId:4});assert.equal(run('swing'),null);assert.deepEqual(state('hero'),before);completeCase();
 console.log('PASS: solid platforms, underside/side collision, gravity, re-aim while falling, wall clinging, exact web dot, both complete cases via detours, repeated recovery and cancellation.');
+
+// Rendering regression: ensure all approved art files exist, the boards use the
+// same collision positions, and optional art loads without altering mechanics.
+const sizes={'sky':[720,1080],'wall-left':[258,1099],'wall-right':[258,1100],'deck-left':[222,109],'deck-right':[222,109],'crate':[114,109],'crate-debris':[144,113]};
+for(const [name,[w,h]] of Object.entries(sizes)){assert.ok(fs.existsSync(path.join(__dirname,'../assets',name+'.webp')));run('art['+JSON.stringify(name)+']={name:'+JSON.stringify(name)+',complete:true,naturalWidth:'+w+',naturalHeight:'+h+'}')}
+run('init(0)'); images.length=0;run('draw()');
+assert.ok(images.some(a=>a[0].name==='sky'&&a[1]===0&&a[2]===0&&a[3]===480&&a[4]===680));
+assert.ok(images.some(a=>a[0].name==='wall-left'&&a[1]===0&&a[2]===48&&a[3]===86));
+assert.ok(images.some(a=>a[0].name==='wall-right'&&a[1]===394&&a[2]===48&&a[3]===86));
+for(const target of state('targets')){const left=target.x<240;assert.ok(images.some(a=>a[0].name===(left?'deck-left':'deck-right')&&a[1]===(left?84:322)&&a[2]===target.y+24&&a[3]===74))}
+assert.ok(images.some(a=>a[0].name==='crate'));assert.equal(run('updateHud()'),5);
+console.log('PASS: independently loaded art layers at logical collision coordinates.');
