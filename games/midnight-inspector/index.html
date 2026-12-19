@@ -35,12 +35,20 @@ const W=480,H=680,canvas=document.getElementById('game'),ctx=canvas.getContext('
 // Approved environment master derivatives. Rendering only; physics stays in logical coordinates.
 const art={};
 if(typeof Image!=='undefined'){
- for(const name of ['sky','wall-left','wall-right','deck-left','deck-right','crate','crate-debris']){
+ for(const name of ['sky','wall-left','wall-right','deck-left','deck-right','crate','crate-debris','moth-stand','moth-swing','moth-cling','moth-fall','contractor-dance-a','contractor-dance-b']){
   const img=new Image();img.src='assets/'+name+'.webp';art[name]=img;
  }
 }
 const ready=name=>!!(art[name]&&art[name].complete&&art[name].naturalWidth);
 function sprite(name,x,y,w,h){if(!ready(name))return false;ctx.drawImage(art[name],x,y,w,h);return true}
+// State-specific character illustrations are deliberately independent from the
+// collision body. Scale proportionally; feet align with the existing support.
+function character(name,height,bottom,maxWidth=66){
+ if(!ready(name))return false;
+ const img=art[name],scale=Math.min(height/img.naturalHeight,maxWidth/img.naturalWidth);
+ const w=img.naturalWidth*scale,h=img.naturalHeight*scale;
+ return sprite(name,-w/2,bottom-h,w,h);
+}
 const cases=[
  {title:'14 Moonflower Lane',brief:'An unauthorized third floor has been detected at 14 Moonflower Lane. The homeowners were not consulted. The contractors have declined to provide documentation. Inspector dispatched.',safe:{x:125,y:610},perches:[[125,610],[350,530],[125,430],[350,340],[125,230],[350,125]],enemies:[[350,530],[125,430],[350,125]],crates:[[350,340],[125,230]],hazard:false},
  {title:'The Suspicious Extension',brief:'Mrs. Blackberry went to bed in a two-story house. She awoke to discover a fourth floor. She does not have a third floor. The contractors have refused to explain.',safe:{x:350,y:610},perches:[[350,610],[125,510],[350,420],[125,315],[350,220],[125,120]],enemies:[[125,510],[350,420],[125,120]],crates:[[125,315],[350,220]],hazard:true}
@@ -157,10 +165,24 @@ function background(){
  if(!t.done&&t.kind!=='perch'){line(left?88:392,t.y-47,left?88:392,yy,'#ca9d6b',4);line(left?88:392,t.y-47,left?xx+w:xx,t.y-47,'#ca9d6b',4)}
  }
 }
-function drawEnemy(t){const bob=Math.sin(time*6+t.y)*5;ctx.save();ctx.translate(t.x,t.y+bob);line(-8,5,-17,19,'#222c3b',7);line(8,5,18,18,'#222c3b',7);line(-10,-7,-21,-17+Math.sin(time*7+t.y)*8,'#ed985d',7);line(10,-7,21,-17-Math.sin(time*7+t.y)*8,'#ed985d',7);round(-13,-12,26,25,7,'#dc8657');rect(-12,-5,24,5,'#f9dc75');circle(0,-22,13,'#b9876e');round(-12,-26,24,9,4,'#342b4b');circle(-5,-22,2,'#fff0db');circle(5,-22,2,'#fff0db');round(-14,-34,28,8,4,'#f2bc56');round(-9,-40,18,12,5,'#f2bc56');ctx.restore()}
+function drawEnemy(t){
+ const frame=Math.floor(time*3.6+t.y*.015)%2===0?'contractor-dance-a':'contractor-dance-b';
+ ctx.save();ctx.translate(t.x,t.y);ctx.scale(t.x<240?1:-1,1);
+ if(character(frame,62,25,68)){ctx.restore();return}
+ ctx.restore();
+ const bob=Math.sin(time*6+t.y)*5;ctx.save();ctx.translate(t.x,t.y+bob);line(-8,5,-17,19,'#222c3b',7);line(8,5,18,18,'#222c3b',7);line(-10,-7,-21,-17+Math.sin(time*7+t.y)*8,'#ed985d',7);line(10,-7,21,-17-Math.sin(time*7+t.y)*8,'#ed985d',7);round(-13,-12,26,25,7,'#dc8657');rect(-12,-5,24,5,'#f9dc75');circle(0,-22,13,'#b9876e');round(-12,-26,24,9,4,'#342b4b');circle(-5,-22,2,'#fff0db');circle(5,-22,2,'#fff0db');round(-14,-34,28,8,4,'#f2bc56');round(-9,-40,18,12,5,'#f2bc56');ctx.restore()}
 function drawCrate(t){if(sprite('crate',t.x-19,t.y-13,38,39))return;const x=t.x-19,y=t.y-20;round(x,y,38,39,3,'#a96c48');rect(x+4,y+4,30,31,'#d3a56f');line(x+5,y+5,x+33,y+34,'#8e523e',5);line(x+33,y+5,x+5,y+34,'#8e523e',5);ctx.strokeStyle='#6d4650';ctx.lineWidth=2;ctx.strokeRect(x,y,38,39)}
 function drawPerch(t){circle(t.x,t.y,9,'#b5b2df50');circle(t.x,t.y,4,'#e5dafb')}
 function drawHero(){ctx.save();ctx.translate(hero.x,hero.y);if(invincible>0&&Math.floor(time*10)%2)ctx.globalAlpha=.6;
+ // New illustrated poses are selected from existing movement states only.
+ const wall=resting?.kind==='wall';
+ const pose=wall?'moth-cling':swing?'moth-swing':falling?'moth-fall':'moth-stand';
+ if(ready(pose)){
+  const facing=wall?resting.side:swing?(swing.to.x<swing.from.x?-1:1):1;
+  ctx.scale(facing,1);
+  character(pose,wall?49:56,19,wall?38:61);
+  ctx.restore();return;
+ }
  if(resting?.kind==='wall'){
  // Face the wall: bent knees and both hands braced on its edge.
  ctx.scale(resting.side===-1?1:-1,1);
@@ -175,9 +197,19 @@ function drawHero(){ctx.save();ctx.translate(hero.x,hero.y);if(invincible>0&&Mat
 function warning(h){const p=.6+.4*Math.sin(time*14);ctx.globalAlpha=p;line(h.x,h.startY+15,h.x,H-36,'#f5b15c77',3);circle(h.x,h.startY,17,'#edb768');text('!',h.x,h.startY,24,'#382b35');ctx.globalAlpha=1}
 function drawHazard(h){if(h.age<1.15){warning(h);return}ctx.save();ctx.translate(h.x,h.y);ctx.rotate(h.age*5);if(h.kind==='hammer'){line(0,-6,0,18,'#b68655',7);round(-14,-13,28,12,3,'#b6c3d0')}else{round(-13,-12,26,24,4,'#de9d70');line(-12,-9,12,-9,'#fff1c8',3);ctx.strokeStyle='#d6dfeb';ctx.lineWidth=3;ctx.beginPath();ctx.arc(0,-10,11,Math.PI,0);ctx.stroke()}ctx.restore()}
 function burst(e){const p=e.age/.85;ctx.save();ctx.globalAlpha=1-p;if(e.kind==='crate')sprite('crate-debris',e.x-24-p*10,e.y-18+p*18,48+p*20,38+p*15);for(let i=0;i<8;i++){const a=i*Math.PI/4,r=7+p*46;circle(e.x+Math.cos(a)*r,e.y+Math.sin(a)*r,6+p*7,e.kind==='crate'?'#e1b57d':'#d8c9ed')}const cy=e.y-30-p*18;ctx.beginPath();for(let i=0;i<20;i++){const a=i*Math.PI/10,r=i%2?23:44;const x=e.x+Math.cos(a)*r,y=cy+Math.sin(a)*r*.6;i?ctx.lineTo(x,y):ctx.moveTo(x,y)}ctx.closePath();ctx.fillStyle='#ffe29a';ctx.fill();text(e.label,e.x,cy,17,'#522a47');ctx.restore()}
+// Keep the exact release dot, but visually begin the thread at the illustrated
+// wrist instead of the middle of the character. Legacy art retains its origin.
+function webOrigin(){
+ const wall=resting?.kind==='wall';
+ const pose=wall?'moth-cling':swing?'moth-swing':falling?'moth-fall':'moth-stand';
+ if(!ready(pose))return pt(hero.x,hero.y-13);
+ const side=wall?resting.side:swing&&swing.to.x<swing.from.x?-1:1;
+ const offset=wall?[17,-25]:swing?[25,-28]:falling?[23,-11]:[17,-23];
+ return pt(hero.x+side*offset[0],hero.y+offset[1]);
+}
 function draw(){background();for(const t of targets){if(t.done||t.kind==='perch')drawPerch(t);else if(t.kind==='enemy')drawEnemy(t);else drawCrate(t)}
- if(swing&&swing.kind==='swing'&&(swing.target.kind!=='air'||swing.elapsed<.12)){const a=swing.anchor;line(hero.x,hero.y-13,a.x,a.y,'#e5e6f7',3);circle(a.x,a.y,5,'#f7e8b4')}
- if(aim){const a=webPoint(aim.point),t=pick(a);ctx.setLineDash([7,7]);line(hero.x,hero.y-13,a.x,a.y,'#fff3cb',3);ctx.setLineDash([]);circle(a.x,a.y,5,'#f7e8b4');if(t.kind==='enemy'||t.kind==='crate'){ctx.strokeStyle='#ffe4a0';ctx.lineWidth=2;ctx.beginPath();ctx.arc(t.x,t.y,32,0,Math.PI*2);ctx.stroke()}}
+ if(swing&&swing.kind==='swing'&&(swing.target.kind!=='air'||swing.elapsed<.12)){const a=swing.anchor,o=webOrigin();line(o.x,o.y,a.x,a.y,'#e5e6f7',3);circle(a.x,a.y,5,'#f7e8b4')}
+ if(aim){const a=webPoint(aim.point),t=pick(a),o=webOrigin();ctx.setLineDash([7,7]);line(o.x,o.y,a.x,a.y,'#fff3cb',3);ctx.setLineDash([]);circle(a.x,a.y,5,'#f7e8b4');if(t.kind==='enemy'||t.kind==='crate'){ctx.strokeStyle='#ffe4a0';ctx.lineWidth=2;ctx.beginPath();ctx.arc(t.x,t.y,32,0,Math.PI*2);ctx.stroke()}}
  if(selected>=0){const t=targets[selected];ctx.strokeStyle='#fff0a1';ctx.lineWidth=3;ctx.beginPath();ctx.arc(t.x,t.y,31,0,Math.PI*2);ctx.stroke()}
  for(const h of hazards)drawHazard(h);drawHero();for(const e of effects)burst(e);
  // Gentle visual hand cue, always available at the initial perch.
@@ -190,3 +222,4 @@ init(0);requestAnimationFrame(frame);
 </script>
 </body>
 </html>
+
