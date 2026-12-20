@@ -42,29 +42,26 @@ element('game').getBoundingClientRect=()=>({left:0,top:0,width:480,height:680});
 function finishFlight(){for(let i=0;i<30&&run('!!swing');i++)tick(1);assert.equal(run('swing'),null)}
 function jumpTo(p){drag(state('hero'),p);finishFlight()}
 function put(x,y){run('hero={x:'+x+',y:'+y+'};swing=null;falling=null;resting=null')}
-function clearPathTo(t){
- // Navigate through the middle corridor rather than through decks.
- const x=run('hero.x'), y=run('hero.y');
- if(Math.abs(x-240)>10)jumpTo({x:240,y});
- if(Math.abs(run('hero.y')-(t.y-48))>8)jumpTo({x:240,y:t.y-48});
- jumpTo(t);
-}
+function clearPathTo(t){jumpTo(t)} // direct swings no longer require detours
 function completeCase(){
  for(let i=0;i<10&&run('wonAt===null');i++){
   const t=target('enemy')||target('crate');assert.ok(t);
   clearPathTo(t);
-  assert.ok(run('targets.some(t=>t.x==='+t.x+'&&t.y==='+t.y+'&&t.done)'), 'target accessible by navigating around decks');
+  assert.ok(run('targets.some(t=>t.x==='+t.x+'&&t.y==='+t.y+'&&t.done)'), 'target accessible by a direct swing');
  }
  tick(30);assert.equal(run('mode'),'complete');
 }
-// From below, hitting a platform ends the flight and gravity takes over.
+// From below, swinging through a platform reaches the intended wall.
 put(125,530);
 drag(state('hero'),{x:30,y:370});
 assert.deepEqual(state('swing.anchor'),{x:30,y:370});assertWebDot(30,370);finishFlight();
-assert.ok(run('hero.y')>=495,'hero cannot cross the underside of the platform at y456');
-assert.ok(run('falling'));tick(30);assert.equal(run('falling'),null);
-// A side collision cannot pass through the expanded deck either.
-put(240,480);const hit=run('moveBody(125,480)');assert.equal(hit,'side');assert.ok(run('hero.x')>=172);
+assert.deepEqual(state('hero'),{x:105,y:370});assert.deepEqual(state('resting'),{kind:'wall',side:-1});
+// Sideways travel and upward travel never get blocked by deck geometry.
+put(240,480);assert.equal(run('moveBody(125,480)'),null);assert.equal(run('hero.x'),125);
+assert.equal(run('moveBody(125,370)'),null);assert.equal(run('hero.y'),370);
+// A downward swing may pass through multiple deck tops to reach the target.
+put(125,180);jumpTo({x:125,y:430});assert.ok(run('targets.some(t=>t.x===125&&t.y===430&&t.done)'));
+run('init(0)');element('start').onclick();
 // Wall locations between decks still work, using a clear route.
 put(240,370);jumpTo({x:30,y:370});
 assert.deepEqual(state('hero'),{x:105,y:370});assert.deepEqual(state('resting'),{kind:'wall',side:-1});
@@ -77,7 +74,7 @@ events.pointerup(eventAt({x:243,y:391}));assert.deepEqual(state('swing.anchor'),
 assert.equal(run('resting'),null);assert.ok(run('falling'));
 const airY=run('hero.y');tick(4);assert.ok(run('hero.y')>airY);
 tick(40);assert.equal(run('hero.y'),625);assert.equal(run('falling'),null);
-// A fall through a platform's horizontal range lands on top, never through it.
+// A passive fall through a platform's horizontal range still lands on top.
 put(125,330);run('beginFall()');tick(40);assert.equal(run('hero.y'),437);assert.equal(run('falling'),null);
 // Player can re-aim and catch a wall while falling.
 put(240,290);run('beginFall()');tick(2);jumpTo({x:455,y:285});assert.equal(run('resting.kind'),'wall');
@@ -94,7 +91,7 @@ put(240,330);run('nextDrop=999; hazards=[{x:hero.x,y:hero.y-10,startY:hero.y-10,
 const progress=run('updateHud()');tick(1);assert.ok(run('falling'));tick(45);assert.equal(run('falling'),null);assert.equal(run('updateHud()'),progress);
 for(let i=0;i<3;i++){tick(50);run('hazards=[{x:hero.x,y:hero.y-10,startY:hero.y-10,age:1.2,kind:"bucket"}]');tick(1);assert.ok(run('falling'));tick(50);assert.equal(run('mode'),'play');assert.equal(run('updateHud()'),progress)}
 const before=state('hero');events.pointerdown({pointerId:4,button:0,clientX:before.x,clientY:before.y,preventDefault(){}});events.pointercancel({pointerId:4});assert.equal(run('swing'),null);assert.deepEqual(state('hero'),before);completeCase();
-console.log('PASS: solid platforms, underside/side collision, gravity, re-aim while falling, wall clinging, exact web dot, both complete cases via detours, repeated recovery and cancellation.');
+console.log('PASS: pass-through swings, one-way landing platforms, gravity, re-aim while falling, wall clinging, exact web dot, direct case completion, repeated recovery and cancellation.');
 
 // Rendering regression: ensure all approved art files exist, the boards use the
 // same collision positions, and optional art loads without altering mechanics.
@@ -160,3 +157,4 @@ for(const id of ['moth','rose']){
  }
 }
 console.log('PASS: no falling equipment or knockdowns during two minutes of waiting in either case with either hero.');
+
