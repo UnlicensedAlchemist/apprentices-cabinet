@@ -158,3 +158,41 @@ for(const id of ['moth','rose']){
 }
 console.log('PASS: no falling equipment or knockdowns during two minutes of waiting in either case with either hero.');
 
+
+// Chimney Witch pilot: independent frame cells, fixed support and unchanged targeting.
+assert.ok(fs.existsSync(path.join(__dirname,'../assets/chimney-witch-animation.webp')));
+const atlasName='chimney-witch-animation';
+run('art["chimney-witch"]={name:"chimney-witch",complete:true,naturalWidth:320,naturalHeight:316}; activeHero=roster[0]; init(0); mode="play"');
+const witch=state('targets.find(t=>t.kind==="enemy"&&villainName(t)==="chimney-witch")');
+const targetExpr='targets.find(t=>t.kind==="enemy"&&villainName(t)==="chimney-witch")';
+function drawWitchAt(phase){
+ run('time='+((phase-witch.y*.013+10.4)%5.2));
+ images.length=0;run('drawEnemy('+targetExpr+')');return images[0];
+}
+assert.equal(drawWitchAt(0)[0].name,'chimney-witch'); // static fallback
+run('art["chimney-witch-animation"]={name:"chimney-witch-animation",complete:true,naturalWidth:1408,naturalHeight:896}');
+const idle0=drawWitchAt(.01),idle1=drawWitchAt(.34),gesture=drawWitchAt(4.45);
+for(const a of [idle0,idle1,gesture]){
+ assert.equal(a[0].name,atlasName);assert.equal(a.length,9);
+ assert.equal(a[3],352);assert.equal(a[4],224);
+ assert.ok(Math.abs(a[6]+211*.475-25)<.001);
+ assert.deepEqual(a.slice(5),idle0.slice(5),'pose changes never translate the sprite anchor');
+}
+assert.notDeepEqual(idle0.slice(1,3),idle1.slice(1,3));
+assert.notDeepEqual(idle0.slice(1,3),gesture.slice(1,3));
+assert.deepEqual(state(targetExpr),witch);
+const witchProgress=run('updateHud()');
+run('impact('+targetExpr+')');
+assert.equal(run('updateHud()'),witchProgress-1);
+assert.equal(run('effects.length'),1);
+assert.equal(run('effects[0].villain'),'chimney-witch');
+function defeatFrame(age){
+ run('effects[0].age='+age);images.length=0;run('drawChimneyDefeat(effects[0])');return images[0];
+}
+for(const [age,frame] of [[.05,10],[.23,11],[.53,12]]){
+ const a=defeatFrame(age);assert.equal(a[0].name,atlasName);assert.equal(a[1],frame%4*352);assert.equal(a[2],Math.floor(frame/4)*224);assert.deepEqual(a.slice(5),idle0.slice(5));
+}
+run('activeHero=roster[1]');assert.equal(defeatFrame(.6),undefined);
+run('activeHero=roster[0]; update(.26)');assert.equal(run('effects.length'),0);
+assert.equal(run('updateHud()'),witchProgress-1);
+console.log('PASS: Chimney Witch uses registered independent idle, gesture and defeat frames, static asset fallback, immediate combat credit and roster-safe effects.');
