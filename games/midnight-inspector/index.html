@@ -24,7 +24,7 @@ canvas{width:100%;height:100%;display:block;touch-action:none;user-select:none;-
 <main>
 <header><a class="control" href="../../index.html" aria-label="Return to Cabinet" title="Cabinet">⌂</a><div id="status" aria-label="Remaining opponents and crates"><span id="level"></span><span aria-hidden="true">🎭</span><span id="enemies">0</span><span aria-hidden="true">📦</span><span id="crates">0</span></div><button id="brief" aria-label="Case file" title="Case file">📜</button></header>
 <div class="stage">
-<canvas id="game" width="480" height="680" tabindex="0" aria-label="Midnight Inspector play area. Drag toward a wall, platform, contractor or crate and release. Empty space is a jump, then a fall. Swing around solid platforms. You can also tap your destination. Keyboard: Tab to the game, arrows to choose a target, Enter to swing."></canvas>
+<canvas id="game" width="480" height="680" tabindex="0" aria-label="Midnight Inspector play area. Drag toward a wall, platform, witch builder or crate and release. Empty space is a jump, then a fall. Swing around solid platforms. You can also tap your destination. Keyboard: Tab to the game, arrows to choose a target, Enter to swing."></canvas>
 <div id="panel" class="panel"><section class="sheet" aria-labelledby="heading"><div class="stamp" id="stamp">🌙</div><small id="caseNumber"></small><h1 id="heading"></h1><p id="message"></p><div class="actions"><button id="speak" aria-label="Read case aloud" title="Read aloud">🔊</button><button id="start" class="primary" aria-label="Play case" title="Play">▶</button></div></section></div>
 </div>
 <div id="announcement" class="sr" role="status" aria-live="polite"></div>
@@ -50,8 +50,8 @@ function character(name,height,bottom,maxWidth=66){
  return sprite(name,-w/2,bottom-h,w,h);
 }
 const cases=[
- {title:'14 Moonflower Lane',brief:'An unauthorized third floor has been detected at 14 Moonflower Lane. The homeowners were not consulted. The contractors have declined to provide documentation. Inspector dispatched.',safe:{x:125,y:610},perches:[[125,610],[350,530],[125,430],[350,340],[125,230],[350,125]],enemies:[[350,530],[125,430],[350,125]],crates:[[350,340],[125,230]],hazard:false},
- {title:'The Suspicious Extension',brief:'Mrs. Blackberry went to bed in a two-story house. She awoke to discover a fourth floor. She does not have a third floor. The contractors have refused to explain.',safe:{x:350,y:610},perches:[[350,610],[125,510],[350,420],[125,315],[350,220],[125,120]],enemies:[[125,510],[350,420],[125,120]],crates:[[125,315],[350,220]],hazard:true}
+ {title:'14 Moonflower Lane',brief:'An unauthorized third floor has been detected at 14 Moonflower Lane. The homeowners were not consulted. The witch builders have declined to provide documentation. Levitation does not exempt a structure from zoning regulations. Inspector dispatched.',safe:{x:125,y:610},perches:[[125,610],[350,530],[125,430],[350,340],[125,230],[350,125]],enemies:[[350,530],[125,430],[350,125]],crates:[[350,340],[125,230]],hazard:false},
+ {title:'The Suspicious Extension',brief:'Mrs. Blackberry went to bed in a two-story house. She awoke to discover a fourth floor. She does not have a third floor. The witch builders have refused to explain.',safe:{x:350,y:610},perches:[[350,610],[125,510],[350,420],[125,315],[350,220],[125,120]],enemies:[[125,510],[350,420],[125,120]],crates:[[125,315],[350,220]],hazard:true}
 ];
 const COMPLETE='Property restored. Homeowner satisfied. No permits were recovered.';
 let level=0,hero,resting=null,falling=null,targets=[],hazards=[],effects=[],swing=null,aim=null,pointer=null,selected=-1,mode='brief',time=0,nextDrop=0,invincible=0,wonAt=null,last=0,dropIndex=0;
@@ -88,7 +88,7 @@ function pick(p){
 }
 function webPoint(p){return {x:clamp(p.x,0,W),y:clamp(p.y,0,H)}}
 function startSwing(t,release=t){if(mode!=='play'||swing||wonAt!==null||!t||distance(hero,t)<8)return;const from={...hero},d=distance(from,t);const anchor=webPoint(release);resting=null;falling=null;swing={from,to:{x:t.x,y:t.y},target:t,elapsed:0,duration:clamp(d/730,.28,.72),kind:'swing',anchor};clearInput()}
-function impact(t){if(t.done||(t.kind!=='enemy'&&t.kind!=='crate'))return;t.done=true;effects.push({x:t.x,y:t.y,age:0,label:t.kind==='enemy'?'POW!':'CRACK!',kind:t.kind});announce(t.kind==='enemy'?'Contractor defeated!':'Crate smashed!');if(updateHud()===0){wonAt=time;hazards=[];announce('All construction removed!')}}
+function impact(t){if(t.done||(t.kind!=='enemy'&&t.kind!=='crate'))return;t.done=true;effects.push({x:t.x,y:t.y,age:0,label:t.kind==='enemy'?'POW!':'CRACK!',kind:t.kind});announce(t.kind==='enemy'?'Unauthorized builder stopped!':'Crate smashed!');if(updateHud()===0){wonAt=time;hazards=[];announce('All construction removed!')}}
 // Solid decks use the same geometry as the drawn boards, expanded by the
 // character's collision footprint (14px sideways, 30px head, 19px feet).
 function solidDecks(){return targets.map(t=>({left:(t.x<240?84:322)-14,right:(t.x<240?158:396)+14,top:t.y+7,bottom:t.y+65}))}
@@ -222,4 +222,5 @@ init(0);requestAnimationFrame(frame);
 </script>
 </body>
 </html>
+
 
