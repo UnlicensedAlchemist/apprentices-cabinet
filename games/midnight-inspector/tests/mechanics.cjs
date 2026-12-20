@@ -10,10 +10,10 @@ const elements = new Map();
 const arcs=[],images=[];
 const drawing = new Proxy({}, {get(_,key){return key==='createLinearGradient'?()=>({addColorStop(){}}):key==='arc'?(...args)=>arcs.push(args):key==='drawImage'?(...args)=>images.push(args):()=>{}}});
 function element(id){
- if(!elements.has(id)) elements.set(id,{textContent:'',classList:{add(){},remove(){}},setAttribute(){},focus(){},getContext:()=>drawing,addEventListener:(name,fn)=>events[name]=fn,setPointerCapture(){},getBoundingClientRect:()=>({left:0,top:0,width:480,height:680})});
+ if(!elements.has(id)) elements.set(id,{textContent:'',classList:{add(){},remove(){}},setAttribute(){},focus(){},replaceChildren(){this.children=[]},append(child){(this.children??=[]).push(child);if(child.id)elements.set(child.id,child)},getContext:()=>drawing,addEventListener:(name,fn)=>events[name]=fn,setPointerCapture(){},getBoundingClientRect:()=>({left:0,top:0,width:480,height:680})});
  return elements.get(id);
 }
-const sandbox = vm.createContext({document:{getElementById:element,addEventListener(){}},window:{},requestAnimationFrame(){}});
+const sandbox = vm.createContext({document:{getElementById:element,createElement(){return element(Symbol('new'))},addEventListener(){}},window:{},requestAnimationFrame(){}});
 vm.runInContext(code,sandbox);
 const run = code=>vm.runInContext(code,sandbox);
 const tick = (n=20)=>run('for(let i=0;i<'+n+';i++)update(.05); draw()');
@@ -27,6 +27,12 @@ function drag(from,to){
 function target(kind){return state('targets.find(t=>t.kind==="'+kind+'"&&!t.done)')}
 function swingTo(t){drag(state('hero'),t);tick()}
 function assertWebDot(x,y){arcs.length=0;run('draw()');assert.ok(arcs.some(a=>a[0]===x&&a[1]===y&&a[2]===5),'web dot must match pointer exactly')}
+assert.equal(run('mode'),'choose');
+assert.equal(element('roster').children.length,2);
+assert.equal(run('activeHero.id'),'moth');
+assert.equal(element('choose-rose').children[0].src,'assets/rose-stand.webp');
+element('choose-rose').onclick();assert.equal(run('activeHero.id'),'rose');assert.equal(run('mode'),'brief');
+element('change-hero').onclick();assert.equal(run('mode'),'choose');element('choose-moth').onclick();assert.equal(run('activeHero.id'),'moth');
 element('start').onclick();
 assert.equal(run('mode'),'play');
 assert.equal(run('updateHud()'),5);
@@ -109,7 +115,7 @@ console.log('PASS: independently loaded art layers at logical collision coordina
 
 
 // Character art poses use existing movement states without altering body or support.
-const characterSizes={'moth-stand':[136,200],'moth-swing':[195,200],'moth-cling':[143,200],'moth-fall':[190,200],'contractor-dance-a':[200,198],'contractor-dance-b':[200,198]};
+const characterSizes={'moth-stand':[136,200],'moth-swing':[195,200],'moth-cling':[143,200],'moth-fall':[190,200],'rose-stand':[186,240],'rose-swing':[240,192],'rose-cling':[240,195],'rose-fall':[240,218],'contractor-dance-a':[200,198],'contractor-dance-b':[200,198]};
 for(const [name,[w,h]] of Object.entries(characterSizes)){
  assert.ok(fs.existsSync(path.join(__dirname,'../assets',name+'.webp')));
  run('art['+JSON.stringify(name)+']={name:'+JSON.stringify(name)+',complete:true,naturalWidth:'+w+',naturalHeight:'+h+'}');
@@ -124,3 +130,19 @@ run('time=0');images.length=0;run('drawEnemy({x:125,y:430})');const a=images[0][
 run('time=.3');images.length=0;run('drawEnemy({x:125,y:430})');assert.notEqual(images[0][0].name,a);assert.ok(images[0][0].name.startsWith('contractor-dance-'));assert.ok(Math.abs(images[0][2]+images[0][4]-25)<.001);
 console.log('PASS: all illustrated hero poses, alternating contractor dance, support alignment and exact release dot with character artwork loaded.');
 
+
+
+// A second hero changes presentation, never collision or level progression.
+run('init(0)');element('start').onclick();clearPathTo(target('enemy'));
+const oldHero=state('hero'),oldProgress=run('updateHud()'),oldTime=run('time');
+element('change-hero').onclick();assert.equal(run('mode'),'choose');tick(10);assert.equal(run('time'),oldTime);
+element('choose-rose').onclick();assert.equal(run('mode'),'play');assert.deepEqual(state('hero'),oldHero);assert.equal(run('updateHud()'),oldProgress);
+put(240,330);heroPose('rose-stand');
+run('resting={kind:"wall",side:1}');heroPose('rose-cling');
+run('resting={kind:"wall",side:-1}');heroPose('rose-cling');
+run('beginFall()');heroPose('rose-fall');
+run('startSwing({x:350,y:270,kind:"air"},{x:351,y:270})');heroPose('rose-swing');assertWebDot(351,270);
+run('init(0)');element('start').onclick();completeCase();
+assert.equal(run('activeHero.id'),'rose');
+element('start').onclick();assert.equal(run('level'),1);assert.equal(run('activeHero.id'),'rose');
+console.log('PASS: picture roster on launch, mid-case switching with progress retained, all pink hero poses, exact aim with both heroes, case completion and selection persistence.');

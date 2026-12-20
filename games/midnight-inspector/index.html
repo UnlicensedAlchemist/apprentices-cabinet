@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#15182d">
+<meta name="theme-color" content="#39291f">
 <title>No Permit, No Mercy • The Midnight Inspector</title>
 <style>
 *{box-sizing:border-box}html,body{margin:0;min-height:100%;background:#111526;color:#fff2d9;font-family:system-ui,sans-serif}body{overscroll-behavior:none}
@@ -18,14 +18,33 @@ canvas{width:100%;height:100%;display:block;touch-action:none;user-select:none;-
 .sheet{width:min(100%,350px);padding:20px;border:2px solid #d1b57e;border-radius:18px;background:#f3e6c9;color:#342c44;text-align:center;box-shadow:0 12px 35px #0006}
 .sheet small{font-weight:800;letter-spacing:.1em;color:#76664f}.sheet h1{font:700 clamp(20px,5vw,30px) Georgia,serif;margin:8px 0}.sheet p{font:16px/1.35 Georgia,serif;margin:8px 0 14px}.sheet .actions{display:flex;gap:10px;justify-content:center}.sheet button{font-size:30px;min-width:66px;min-height:60px;background:#4c4b79;border:2px solid #282644}.sheet button.primary{background:#347b70;border-color:#235b52;flex:1}.stamp{font-size:38px;line-height:1.2}.hidden{display:none}.sr{position:absolute;width:1px;height:1px;clip-path:inset(50%);overflow:hidden;white-space:nowrap}
 @media(max-height:440px) and (orientation:landscape){main{height:100dvh;flex-direction:row;width:auto;justify-content:center}header{width:68px;flex-direction:column}#status{flex-direction:column;font-size:15px}.stage{width:min(65vw,calc((100dvh - 20px)*480/680))}.sheet{padding:8px}.sheet p{font-size:12px}.sheet h1{font-size:18px}.sheet button{min-height:38px}.stamp{font-size:22px}}
+/* Reuse the Cabinet's existing illustrated navigation artwork and brass palette. */
+html,body{background:#39291f;color:#f4dfb4}header{gap:6px}
+header .control,header button{padding:0;width:62px;height:48px;border:0;background:transparent url(../all-seeing-alphabet/assets/alphabet-blank-button.webp) center/100% 100% no-repeat;border-radius:7px;color:#f7d994;box-shadow:none}
+header .control{background-image:url(../../shared/assets/cabinet064.webp)}
+header .control:active,header button:active{filter:brightness(1.25);background-color:transparent}
+header button img{width:85%;height:40px;object-fit:contain;pointer-events:none}
+header #status{font-size:16px;gap:5px}#level{color:#f0d79b}
+.sheet{border:3px double #a47b43;background:#ead6ae;color:#50351f;border-radius:10px}
+.sheet small{color:#765334}.sheet .actions button,.sheet .actions button.primary{background:#65432d;color:#f9e7c3;border:2px solid #b58a4d;border-radius:8px;box-shadow:inset 0 0 0 1px #3d271b}
+.sheet .actions button:active{background:#946b40}
+#hero-picker .sheet{width:min(100%,390px);padding:14px}
+#roster{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-top:14px}
+#roster .hero-card{position:relative;display:block;overflow:hidden;min-width:0;width:100%;height:auto;aspect-ratio:1;padding:0;border:3px double #b58a4d;border-radius:9px;background:radial-gradient(ellipse at center,#f7e5c9,#d3b889);box-shadow:0 3px 5px #432b2440}
+#roster .hero-card:active{background:#e6c98f;transform:scale(.97)}
+#roster img{position:absolute;display:block;inset:8%;width:84%;height:84%;object-fit:contain;pointer-events:none}
+#roster .hero-card:focus-visible{outline:3px solid #6c452c}
+@media(max-width:360px){header .control,header button{width:48px}header #status{gap:3px;font-size:14px}}
+@media(max-height:440px) and (orientation:landscape){header{width:68px}header .control,header button{width:58px;height:44px;min-height:44px}#hero-picker .sheet{padding:8px}#roster{gap:8px;margin-top:6px}#roster .hero-card{max-height:calc(100dvh - 90px)}}
 </style>
 </head>
 <body>
 <main>
-<header><a class="control" href="../../index.html" aria-label="Return to Cabinet" title="Cabinet">⌂</a><div id="status" aria-label="Remaining opponents and crates"><span id="level"></span><span aria-hidden="true">🎭</span><span id="enemies">0</span><span aria-hidden="true">📦</span><span id="crates">0</span></div><button id="brief" aria-label="Case file" title="Case file">📜</button></header>
+<header><a class="control" href="../../index.html" aria-label="Return to Cabinet" title="Cabinet"></a><div id="status" aria-label="Remaining opponents and crates"><span id="level"></span><span aria-hidden="true">🎭</span><span id="enemies">0</span><span aria-hidden="true">📦</span><span id="crates">0</span></div><button id="change-hero" aria-label="Choose a hero" title="Choose a hero"><img id="hero-icon" src="assets/moth-stand.webp" alt=""></button><button id="brief" aria-label="Case file" title="Case file">📜</button></header>
 <div class="stage">
 <canvas id="game" width="480" height="680" tabindex="0" aria-label="Midnight Inspector play area. Drag toward a wall, platform, witch builder or crate and release. Empty space is a jump, then a fall. Swing around solid platforms. You can also tap your destination. Keyboard: Tab to the game, arrows to choose a target, Enter to swing."></canvas>
 <div id="panel" class="panel"><section class="sheet" aria-labelledby="heading"><div class="stamp" id="stamp">🌙</div><small id="caseNumber"></small><h1 id="heading"></h1><p id="message"></p><div class="actions"><button id="speak" aria-label="Read case aloud" title="Read aloud">🔊</button><button id="start" class="primary" aria-label="Play case" title="Play">▶</button></div></section></div>
+<div id="hero-picker" class="panel hidden" role="dialog" aria-labelledby="picker-heading"><section class="sheet"><h1 id="picker-heading">Choose your hero</h1><div id="roster"></div></section></div>
 </div>
 <div id="announcement" class="sr" role="status" aria-live="polite"></div>
 </main>
@@ -33,9 +52,15 @@ canvas{width:100%;height:100%;display:block;touch-action:none;user-select:none;-
 'use strict';
 const W=480,H=680,canvas=document.getElementById('game'),ctx=canvas.getContext('2d'),$=id=>document.getElementById(id);
 // Approved environment master derivatives. Rendering only; physics stays in logical coordinates.
+// New heroes add a roster entry and four independent art poses; gameplay is shared.
+const roster=[
+ {id:'moth',name:'Moon-Moth Girl',prefix:'moth',wrist:{stand:[17,-23],swing:[25,-28],cling:[17,-25],fall:[23,-11]}},
+ {id:'rose',name:'Pink Web Hero',prefix:'rose',poses:{stand:[56,61,-5],swing:[52,65,-6],cling:[49,63,-12],fall:[54,60,0]},wrist:{stand:[16,-22],swing:[26,-24],cling:[18,-22],fall:[23,-12]}}
+];
+let activeHero=roster[0],pickerReturn='brief';
 const art={};
 if(typeof Image!=='undefined'){
- for(const name of ['sky','wall-left','wall-right','deck-left','deck-right','crate','crate-debris','moth-stand','moth-swing','moth-cling','moth-fall','contractor-dance-a','contractor-dance-b']){
+ for(const name of ['sky','wall-left','wall-right','deck-left','deck-right','crate','crate-debris',...roster.flatMap(h=>['stand','swing','cling','fall'].map(p=>h.prefix+'-'+p)),'contractor-dance-a','contractor-dance-b']){
   const img=new Image();img.src='assets/'+name+'.webp';art[name]=img;
  }
 }
@@ -43,11 +68,11 @@ const ready=name=>!!(art[name]&&art[name].complete&&art[name].naturalWidth);
 function sprite(name,x,y,w,h){if(!ready(name))return false;ctx.drawImage(art[name],x,y,w,h);return true}
 // State-specific character illustrations are deliberately independent from the
 // collision body. Scale proportionally; feet align with the existing support.
-function character(name,height,bottom,maxWidth=66){
+function character(name,height,bottom,maxWidth=66,offsetX=0){
  if(!ready(name))return false;
  const img=art[name],scale=Math.min(height/img.naturalHeight,maxWidth/img.naturalWidth);
  const w=img.naturalWidth*scale,h=img.naturalHeight*scale;
- return sprite(name,-w/2,bottom-h,w,h);
+ return sprite(name,offsetX-w/2,bottom-h,w,h);
 }
 const cases=[
  {title:'14 Moonflower Lane',brief:'An unauthorized third floor has been detected at 14 Moonflower Lane. The homeowners were not consulted. The witch builders have declined to provide documentation. Levitation does not exempt a structure from zoning regulations. Inspector dispatched.',safe:{x:125,y:610},perches:[[125,610],[350,530],[125,430],[350,340],[125,230],[350,125]],enemies:[[350,530],[125,430],[350,125]],crates:[[350,340],[125,230]],hazard:false},
@@ -66,13 +91,40 @@ function init(index){
  hazards=[];effects=[];swing=null;clearInput();time=0;nextDrop=4;invincible=0;wonAt=null;dropIndex=0;updateHud();showBrief();
 }
 function updateHud(){const e=targets.filter(t=>t.kind==='enemy'&&!t.done).length,b=targets.filter(t=>t.kind==='crate'&&!t.done).length;$('enemies').textContent=e;$('crates').textContent=b;$('level').textContent=(level+1)+'/'+cases.length;return e+b}
-function showBrief(){mode='brief';clearInput();$('panel').classList.remove('hidden');$('stamp').textContent='🌙';$('caseNumber').textContent='CASE FILE '+String(level+1).padStart(3,'0');$('heading').textContent=cases[level].title;$('message').textContent=cases[level].brief;$('start').textContent='▶';$('start').setAttribute('aria-label','Play case');$('start').focus()}
-function showComplete(){mode='complete';clearInput();$('panel').classList.remove('hidden');$('stamp').textContent='🏠 ✓';$('caseNumber').textContent='CASE CLOSED';$('heading').textContent='Property restored';$('message').textContent=COMPLETE;$('start').textContent=level+1<cases.length?'➜':'↻';$('start').setAttribute('aria-label',level+1<cases.length?'Next case':'Play again');$('start').focus();announce(COMPLETE)}
+function showBrief(){mode='brief';$('hero-picker').classList.add('hidden');clearInput();$('panel').classList.remove('hidden');$('stamp').textContent='🌙';$('caseNumber').textContent='CASE FILE '+String(level+1).padStart(3,'0');$('heading').textContent=cases[level].title;$('message').textContent=cases[level].brief;$('start').textContent='▶';$('start').setAttribute('aria-label','Play case');$('start').focus()}
+function showComplete(){mode='complete';$('hero-picker').classList.add('hidden');clearInput();$('panel').classList.remove('hidden');$('stamp').textContent='🏠 ✓';$('caseNumber').textContent='CASE CLOSED';$('heading').textContent='Property restored';$('message').textContent=COMPLETE;$('start').textContent=level+1<cases.length?'➜':'↻';$('start').setAttribute('aria-label',level+1<cases.length?'Next case':'Play again');$('start').focus();announce(COMPLETE)}
 function stopSpeech(){if('speechSynthesis'in window)window.speechSynthesis.cancel()}
 $('speak').onclick=()=>{if(!('speechSynthesis'in window))return;stopSpeech();const utter=new SpeechSynthesisUtterance(($('heading').textContent+'. '+$('message').textContent));utter.rate=.9;window.speechSynthesis.speak(utter)};
 if(!('speechSynthesis'in window))$('speak').hidden=true;
-$('start').onclick=()=>{stopSpeech();if(mode==='complete'){init((level+1)%cases.length);return}mode='play';$('panel').classList.add('hidden');canvas.focus()};
-$('brief').onclick=()=>{if(mode==='play'&&wonAt===null)showBrief();else if(mode==='complete')showComplete()};
+$('start').onclick=()=>{if(mode==='choose')return;stopSpeech();if(mode==='complete'){init((level+1)%cases.length);return}mode='play';$('panel').classList.add('hidden');canvas.focus()};
+$('brief').onclick=()=>{if(mode==='choose')return;if(mode==='play'&&wonAt===null)showBrief();else if(mode==='complete')showComplete()};
+function buildRoster(){
+ const grid=$('roster');grid.replaceChildren();
+ for(const h of roster){
+  const button=document.createElement('button'),img=document.createElement('img');
+  button.type='button';button.className='hero-card';button.id='choose-'+h.id;button.setAttribute('aria-label',h.name);
+  img.src='assets/'+h.prefix+'-stand.webp';img.alt='';button.append(img);
+  button.onclick=()=>chooseHero(h.id);grid.append(button);
+ }
+}
+function showPicker(){
+ if(mode==='choose')return;
+ stopSpeech();clearInput();pickerReturn=mode;mode='choose';canvas.inert=true;
+ $('panel').classList.add('hidden');$('hero-picker').classList.remove('hidden');
+ $('choose-'+activeHero.id).focus();
+}
+function chooseHero(id){
+ if(mode!=='choose')return;
+ const h=roster.find(h=>h.id===id);if(!h)return;
+ activeHero=h;canvas.inert=false;$('hero-icon').src='assets/'+h.prefix+'-stand.webp';
+ $('hero-picker').classList.add('hidden');
+ if(pickerReturn==='complete')showComplete();
+ else if(pickerReturn==='brief')showBrief();
+ else {mode='play';$('panel').classList.add('hidden');canvas.focus()}
+ announce(h.name+' selected');
+}
+$('change-hero').onclick=showPicker;
+function heroPose(){return resting?.kind==='wall'?'cling':swing?'swing':falling?'fall':'stand'}
 function pick(p){
  const y=clamp(p.y,48,620);
  // Intentional wall destinations take priority, even beside a contractor.
@@ -176,11 +228,12 @@ function drawPerch(t){circle(t.x,t.y,9,'#b5b2df50');circle(t.x,t.y,4,'#e5dafb')}
 function drawHero(){ctx.save();ctx.translate(hero.x,hero.y);if(invincible>0&&Math.floor(time*10)%2)ctx.globalAlpha=.6;
  // New illustrated poses are selected from existing movement states only.
  const wall=resting?.kind==='wall';
- const pose=wall?'moth-cling':swing?'moth-swing':falling?'moth-fall':'moth-stand';
+ const pose=activeHero.prefix+'-'+heroPose();
  if(ready(pose)){
   const facing=wall?resting.side:swing?(swing.to.x<swing.from.x?-1:1):1;
   ctx.scale(facing,1);
-  character(pose,wall?49:56,19,wall?38:61);
+  const [height,width,offset]=activeHero.poses?.[heroPose()]??[wall?49:56,wall?38:61,0];
+  character(pose,height,19,width,offset);
   ctx.restore();return;
  }
  if(resting?.kind==='wall'){
@@ -201,10 +254,10 @@ function burst(e){const p=e.age/.85;ctx.save();ctx.globalAlpha=1-p;if(e.kind==='
 // wrist instead of the middle of the character. Legacy art retains its origin.
 function webOrigin(){
  const wall=resting?.kind==='wall';
- const pose=wall?'moth-cling':swing?'moth-swing':falling?'moth-fall':'moth-stand';
+ const pose=activeHero.prefix+'-'+heroPose();
  if(!ready(pose))return pt(hero.x,hero.y-13);
  const side=wall?resting.side:swing&&swing.to.x<swing.from.x?-1:1;
- const offset=wall?[17,-25]:swing?[25,-28]:falling?[23,-11]:[17,-23];
+ const offset=activeHero.wrist[heroPose()];
  return pt(hero.x+side*offset[0],hero.y+offset[1]);
 }
 function draw(){background();for(const t of targets){if(t.done||t.kind==='perch')drawPerch(t);else if(t.kind==='enemy')drawEnemy(t);else drawCrate(t)}
@@ -218,9 +271,10 @@ function draw(){background();for(const t of targets){if(t.done||t.kind==='perch'
 }
 function frame(now){const dt=last?Math.min(.05,(now-last)/1000):0;last=now;update(dt);draw();requestAnimationFrame(frame)}
 document.addEventListener('visibilitychange',()=>{last=0;clearInput();if(document.hidden)stopSpeech()});
-init(0);requestAnimationFrame(frame);
+buildRoster();init(0);showPicker();requestAnimationFrame(frame);
 </script>
 </body>
 </html>
+
 
 
