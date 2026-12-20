@@ -96,8 +96,31 @@ const sizes={'sky':[720,1080],'wall-left':[258,1099],'wall-right':[258,1100],'de
 for(const [name,[w,h]] of Object.entries(sizes)){assert.ok(fs.existsSync(path.join(__dirname,'../assets',name+'.webp')));run('art['+JSON.stringify(name)+']={name:'+JSON.stringify(name)+',complete:true,naturalWidth:'+w+',naturalHeight:'+h+'}')}
 run('init(0)'); images.length=0;run('draw()');
 assert.ok(images.some(a=>a[0].name==='sky'&&a[1]===0&&a[2]===0&&a[3]===480&&a[4]===680));
-assert.ok(images.some(a=>a[0].name==='wall-left'&&a[1]===0&&a[2]===48&&a[3]===86));
-assert.ok(images.some(a=>a[0].name==='wall-right'&&a[1]===394&&a[2]===48&&a[3]===86));
+const leftTiles=images.filter(a=>a[0].name==='wall-left'&&a[1]===0&&a[3]===86),rightTiles=images.filter(a=>a[0].name==='wall-right'&&a[1]===394&&a[3]===86);
+for(const tiles of [leftTiles,rightTiles]){
+ assert.ok(tiles[0][2]<0&&tiles[0][2]+tiles[0][4]>0);
+ for(let i=1;i<tiles.length;i++)assert.ok(Math.abs(tiles[i-1][2]+tiles[i-1][4]-tiles[i][2])<.001);
+ assert.ok(tiles.at(-1)[2]+tiles.at(-1)[4]>=680);
+}
+assert.notEqual(leftTiles[0][2],rightTiles[0][2]);
 for(const target of state('targets')){const left=target.x<240;assert.ok(images.some(a=>a[0].name===(left?'deck-left':'deck-right')&&a[1]===(left?84:322)&&a[2]===target.y+24&&a[3]===74))}
 assert.ok(images.some(a=>a[0].name==='crate'));assert.equal(run('updateHud()'),5);
 console.log('PASS: independently loaded art layers at logical collision coordinates.');
+
+
+// Character art poses use existing movement states without altering body or support.
+const characterSizes={'moth-stand':[136,200],'moth-swing':[195,200],'moth-cling':[143,200],'moth-fall':[190,200],'contractor-dance-a':[200,198],'contractor-dance-b':[200,198]};
+for(const [name,[w,h]] of Object.entries(characterSizes)){
+ assert.ok(fs.existsSync(path.join(__dirname,'../assets',name+'.webp')));
+ run('art['+JSON.stringify(name)+']={name:'+JSON.stringify(name)+',complete:true,naturalWidth:'+w+',naturalHeight:'+h+'}');
+}
+function heroPose(name){const before=state('hero');images.length=0;run('drawHero()');assert.equal(images.length,1);assert.equal(images[0][0].name,name);assert.ok(Math.abs(images[0][2]+images[0][4]-19)<.001);assert.deepEqual(state('hero'),before)}
+put(240,330);heroPose('moth-stand');
+run('resting={kind:"wall",side:1}');heroPose('moth-cling');
+run('resting={kind:"wall",side:-1}');heroPose('moth-cling');
+run('beginFall()');heroPose('moth-fall');
+run('mode="play";startSwing({x:350,y:270,kind:"air"},{x:351,y:270})');heroPose('moth-swing');assertWebDot(351,270);
+run('time=0');images.length=0;run('drawEnemy({x:125,y:430})');const a=images[0][0].name;
+run('time=.3');images.length=0;run('drawEnemy({x:125,y:430})');assert.notEqual(images[0][0].name,a);assert.ok(images[0][0].name.startsWith('contractor-dance-'));assert.ok(Math.abs(images[0][2]+images[0][4]-25)<.001);
+console.log('PASS: all illustrated hero poses, alternating contractor dance, support alignment and exact release dot with character artwork loaded.');
+
