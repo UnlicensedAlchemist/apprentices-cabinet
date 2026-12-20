@@ -146,3 +146,17 @@ run('init(0)');element('start').onclick();completeCase();
 assert.equal(run('activeHero.id'),'rose');
 element('start').onclick();assert.equal(run('level'),1);assert.equal(run('activeHero.id'),'rose');
 console.log('PASS: picture roster on launch, mid-case switching with progress retained, all pink hero poses, exact aim with both heroes, case completion and selection persistence.');
+
+
+// Current cases never drop equipment, even if player waits for a long time.
+for(const id of ['moth','rose']){
+ for(let i=0;i<run('cases.length');i++){
+  run('init('+i+')');element('change-hero').onclick();element('choose-'+id).onclick();element('start').onclick();
+  const before=state('hero'),progress=run('updateHud()');
+  tick(2400); // two minutes of active play, past many former spawn intervals
+  assert.equal(run('hazards.length'),0);assert.equal(run('dropIndex'),0);
+  assert.deepEqual(state('hero'),before);assert.equal(run('updateHud()'),progress);
+  assert.equal(run('falling'),null);assert.equal(run('mode'),'play');
+ }
+}
+console.log('PASS: no falling equipment or knockdowns during two minutes of waiting in either case with either hero.');

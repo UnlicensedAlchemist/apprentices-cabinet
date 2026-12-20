@@ -76,7 +76,7 @@ function character(name,height,bottom,maxWidth=66,offsetX=0){
 }
 const cases=[
  {title:'14 Moonflower Lane',brief:'An unauthorized third floor has been detected at 14 Moonflower Lane. The homeowners were not consulted. The witch builders have declined to provide documentation. Levitation does not exempt a structure from zoning regulations. Inspector dispatched.',safe:{x:125,y:610},perches:[[125,610],[350,530],[125,430],[350,340],[125,230],[350,125]],enemies:[[350,530],[125,430],[350,125]],crates:[[350,340],[125,230]],hazard:false},
- {title:'The Suspicious Extension',brief:'Mrs. Blackberry went to bed in a two-story house. She awoke to discover a fourth floor. She does not have a third floor. The witch builders have refused to explain.',safe:{x:350,y:610},perches:[[350,610],[125,510],[350,420],[125,315],[350,220],[125,120]],enemies:[[125,510],[350,420],[125,120]],crates:[[125,315],[350,220]],hazard:true}
+ {title:'The Suspicious Extension',brief:'Mrs. Blackberry went to bed in a two-story house. She awoke to discover a fourth floor. She does not have a third floor. The witch builders have refused to explain.',safe:{x:350,y:610},perches:[[350,610],[125,510],[350,420],[125,315],[350,220],[125,120]],enemies:[[125,510],[350,420],[125,120]],crates:[[125,315],[350,220]],hazard:false}
 ];
 const COMPLETE='Property restored. Homeowner satisfied. No permits were recovered.';
 let level=0,hero,resting=null,falling=null,targets=[],hazards=[],effects=[],swing=null,aim=null,pointer=null,selected=-1,mode='brief',time=0,nextDrop=0,invincible=0,wonAt=null,last=0,dropIndex=0;
@@ -176,7 +176,9 @@ function update(dt){
   else if(hit==='side'){falling.vx=0;const vertical=moveBody(hero.x,hero.y+falling.vy*dt);if(vertical==='land')falling=null;else if(vertical==='ceiling')falling.vy=0}
   else if(hit==='ceiling')falling.vy=0;
  }
- if(cases[level].hazard&&time>=nextDrop&&wonAt===null){spawnHazard();nextDrop=time+3.2}
+ // Falling equipment is disabled in every current case following playtesting.
+ // Keep the opt-in mechanism dormant unless a future case explicitly enables it.
+ if(cases[level].hazard===true&&time>=nextDrop&&wonAt===null){spawnHazard();nextDrop=time+3.2}
  for(const h of hazards){h.age+=dt;if(h.age>=1.15){const old=h.y;h.y+=dt*350;if(Math.abs(hero.x-h.x)<29&&hero.y>=old-28&&hero.y<=h.y+28&&invincible===0){h.age=99;knock()}}}
  hazards=hazards.filter(h=>h.age<99&&h.y<H+45);
  for(const e of effects)e.age+=dt;effects=effects.filter(e=>e.age<.85);
@@ -275,6 +277,7 @@ buildRoster();init(0);showPicker();requestAnimationFrame(frame);
 </script>
 </body>
 </html>
+
 
 
 
