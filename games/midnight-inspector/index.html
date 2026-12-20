@@ -132,13 +132,15 @@ function chooseHero(id){
 }
 $('change-hero').onclick=showPicker;
 function heroPose(){return resting?.kind==='wall'?'cling':swing?'swing':falling?'fall':'stand'}
+// Cosmetic, bounded movement; logical targets and platforms remain fixed.
+function enemyMotion(t){const phase=time*2.4+t.y*.031;const v=t.variant??0;return {x:t.x+(v===0?8*Math.sin(phase):v===1?4*Math.sin(phase*1.4):6*Math.sin(phase*.7)),y:t.y-(v===1?5*Math.pow(Math.max(0,Math.sin(phase)),4):0),tilt:(v===2?.065:.035)*Math.sin(phase)};}
 function pick(p){
  const y=clamp(p.y,48,620);
  // Intentional wall destinations take priority, even beside a contractor.
  if(p.x<=98)return {x:105,y,kind:'wall',side:-1};
  if(p.x>=382)return {x:375,y,kind:'wall',side:1};
  let best=null,score=Infinity;
- for(const t of targets){if(t.done||t.kind==='perch')continue;const d=distance(t,p);if(d<score){best=t;score=d}}
+ for(const t of targets){if(t.done||t.kind==='perch')continue;const d=Math.min(distance(t,p),t.kind==='enemy'?distance(enemyMotion(t),p):Infinity);if(d<score){best=t;score=d}}
  if(best&&score<=42)return best;
  // A deck (including an already-cleared perch) is an optional landing surface.
  for(const t of targets){const x=t.x<240?84:322;if(p.x>=x&&p.x<=x+74&&(Math.abs(p.y-(t.y+26))<=12||((t.done||t.kind==='perch')&&distance(p,t)<=16)))return {x:clamp(p.x,x+15,x+59),y:t.y+7,kind:'platform'}}
@@ -229,8 +231,9 @@ function background(){
  }
 }
 function drawEnemy(t){
+ const motion=enemyMotion(t);const locked=swing?.target===t;
  const frame=Math.floor(time*3.6+t.y*.015)%2===0?'contractor-dance-a':'contractor-dance-b';
- ctx.save();ctx.translate(t.x,t.y);ctx.scale(t.x<240?1:-1,1);
+ ctx.save();ctx.translate(locked?t.x:motion.x,locked?t.y:motion.y);ctx.scale(t.x<240?1:-1,1);ctx.rotate(locked?0:motion.tilt);
  ctx.shadowColor='#fff0c8';ctx.shadowBlur=5;
  if(character(villainRoster[activeHero.id][t.variant??0],95,25,95)||character(frame,78,25,85)){ctx.restore();return}
  ctx.restore();
