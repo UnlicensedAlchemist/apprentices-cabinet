@@ -42,7 +42,7 @@ header #status{font-size:16px;gap:5px}#level{color:#f0d79b}
 <main>
 <header><a class="control" href="../../index.html" aria-label="Return to Cabinet" title="Cabinet"></a><div id="status" aria-label="Remaining opponents and crates"><span id="level"></span><span aria-hidden="true">🎭</span><span id="enemies">0</span><span aria-hidden="true">📦</span><span id="crates">0</span></div><button id="change-hero" aria-label="Choose a hero" title="Choose a hero"><img id="hero-icon" src="assets/moth-stand.webp" alt=""></button><button id="brief" aria-label="Case file" title="Case file">📜</button></header>
 <div class="stage">
-<canvas id="game" width="480" height="680" tabindex="0" aria-label="Midnight Inspector play area. Drag toward a wall, platform, witch builder or crate and release. Empty space is a jump, then a fall. Swing around solid platforms. You can also tap your destination. Keyboard: Tab to the game, arrows to choose a target, Enter to swing."></canvas>
+<canvas id="game" width="480" height="680" tabindex="0" aria-label="Midnight Inspector play area. Drag toward a wall, platform, witch builder or crate and release. Empty space is a jump, then a fall. Swing through platforms; land on them when falling. You can also tap your destination. Keyboard: Tab to the game, arrows to choose a target, Enter to swing."></canvas>
 <div id="panel" class="panel"><section class="sheet" aria-labelledby="heading"><div class="stamp" id="stamp">🌙</div><small id="caseNumber"></small><h1 id="heading"></h1><p id="message"></p><div class="actions"><button id="speak" aria-label="Read case aloud" title="Read aloud">🔊</button><button id="start" class="primary" aria-label="Play case" title="Play">▶</button></div></section></div>
 <div id="hero-picker" class="panel hidden" role="dialog" aria-labelledby="picker-heading"><section class="sheet"><h1 id="picker-heading">Choose your hero</h1><div id="roster"></div></section></div>
 </div>
@@ -76,7 +76,7 @@ function character(name,height,bottom,maxWidth=66,offsetX=0){
 }
 const cases=[
  {title:'14 Moonflower Lane',brief:'An unauthorized third floor has been detected at 14 Moonflower Lane. The homeowners were not consulted. The witch builders have declined to provide documentation. Levitation does not exempt a structure from zoning regulations. Inspector dispatched.',safe:{x:125,y:610},perches:[[125,610],[350,530],[125,430],[350,340],[125,230],[350,125]],enemies:[[350,530],[125,430],[350,125]],crates:[[350,340],[125,230]],hazard:false},
- {title:'The Suspicious Extension',brief:'Mrs. Blackberry went to bed in a two-story house. She awoke to discover a fourth floor. She does not have a third floor. The witch builders have refused to explain.',safe:{x:350,y:610},perches:[[350,610],[125,510],[350,420],[125,315],[350,220],[125,120]],enemies:[[125,510],[350,420],[125,120]],crates:[[125,315],[350,220]],hazard:true}
+ {title:'The Suspicious Extension',brief:'Mrs. Blackberry went to bed in a two-story house. She awoke to discover a fourth floor. She does not have a third floor. The witch builders have refused to explain.',safe:{x:350,y:610},perches:[[350,610],[125,510],[350,420],[125,315],[350,220],[125,120]],enemies:[[125,510],[350,420],[125,120]],crates:[[125,315],[350,220]],hazard:false}
 ];
 const COMPLETE='Property restored. Homeowner satisfied. No permits were recovered.';
 let level=0,hero,resting=null,falling=null,targets=[],hazards=[],effects=[],swing=null,aim=null,pointer=null,selected=-1,mode='brief',time=0,nextDrop=0,invincible=0,wonAt=null,last=0,dropIndex=0;
@@ -133,7 +133,7 @@ function pick(p){
  let best=null,score=Infinity;
  for(const t of targets){if(t.done||t.kind==='perch')continue;const d=distance(t,p);if(d<score){best=t;score=d}}
  if(best&&score<=42)return best;
- // A deck (including an already-cleared perch) is a solid landing surface.
+ // A deck (including an already-cleared perch) is an optional landing surface.
  for(const t of targets){const x=t.x<240?84:322;if(p.x>=x&&p.x<=x+74&&(Math.abs(p.y-(t.y+26))<=12||((t.done||t.kind==='perch')&&distance(p,t)<=16)))return {x:clamp(p.x,x+15,x+59),y:t.y+7,kind:'platform'}}
  // Unsupported destinations are leaps; gravity takes over on arrival.
  return {x:clamp(p.x,106,374),y,kind:'air'};
@@ -141,42 +141,42 @@ function pick(p){
 function webPoint(p){return {x:clamp(p.x,0,W),y:clamp(p.y,0,H)}}
 function startSwing(t,release=t){if(mode!=='play'||swing||wonAt!==null||!t||distance(hero,t)<8)return;const from={...hero},d=distance(from,t);const anchor=webPoint(release);resting=null;falling=null;swing={from,to:{x:t.x,y:t.y},target:t,elapsed:0,duration:clamp(d/730,.28,.72),kind:'swing',anchor};clearInput()}
 function impact(t){if(t.done||(t.kind!=='enemy'&&t.kind!=='crate'))return;t.done=true;effects.push({x:t.x,y:t.y,age:0,label:t.kind==='enemy'?'POW!':'CRACK!',kind:t.kind});announce(t.kind==='enemy'?'Unauthorized builder stopped!':'Crate smashed!');if(updateHud()===0){wonAt=time;hazards=[];announce('All construction removed!')}}
-// Solid decks use the same geometry as the drawn boards, expanded by the
-// character's collision footprint (14px sideways, 30px head, 19px feet).
-function solidDecks(){return targets.map(t=>({left:(t.x<240?84:322)-14,right:(t.x<240?158:396)+14,top:t.y+7,bottom:t.y+65}))}
+// Forgiving one-way platforms: swings ignore scaffold collision entirely.
+// Falling characters land only when crossing a deck top downward, never
+// collide with its underside or side. Keep the existing foot/body bounds.
+function landingDecks(){return targets.map(t=>({left:(t.x<240?84:322)-14,right:(t.x<240?158:396)+14,top:t.y+7}))}
 function beginFall(vx=0,vy=0){swing=null;resting=null;falling={vx,vy}}
-function moveBody(x,y){
+function moveBody(x,y,landOnDecks=true){
  x=clamp(x,105,375);y=clamp(y,40,625);
- const from={...hero},dx=x-from.x,dy=y-from.y,steps=Math.max(1,Math.ceil(Math.hypot(dx,dy)/2)),decks=solidDecks();
- for(let k=1;k<=steps;k++){
-  const next={x:from.x+dx*k/steps,y:from.y+dy*k/steps};
-  for(const b of decks){
-   if(next.x>b.left&&next.x<b.right&&next.y>b.top&&next.y<b.bottom){
-    if(hero.y<=b.top&&next.y>hero.y){hero={x:next.x,y:b.top};return 'land'}
-    return hero.y>=b.bottom&&next.y<hero.y?'ceiling':'side';
-   }
+ const from={...hero},dy=y-from.y;
+ if(landOnDecks&&dy>0){
+  let landing=null;
+  for(const b of landingDecks()){
+   if(from.y>b.top||y<b.top)continue;
+   const crossingX=from.x+(x-from.x)*(b.top-from.y)/dy;
+   if(crossingX>=b.left&&crossingX<=b.right&&(!landing||b.top<landing.y))landing={x:crossingX,y:b.top};
   }
-  hero=next;
+  if(landing){hero=landing;return 'land'}
  }
- if(hero.y>=625)return 'land';
- return null;
+ hero={x,y};
+ return hero.y>=625?'land':null;
 }
 function knock(){if(invincible>0||wonAt!==null)return;clearInput();beginFall(hero.x<240?210:-210,-95);invincible=2.1;effects.push({x:hero.x,y:hero.y,age:0,label:'BONK!',kind:'hit'});announce('Back to safety. Try again!')}
 function spawnHazard(){const active=targets.filter(t=>t.kind==='enemy'&&!t.done);if(!active.length)return;const target=active[dropIndex%active.length];dropIndex++;const x=target.x;hazards.push({x,y:Math.max(38,target.y-55),startY:Math.max(38,target.y-55),age:0,kind:dropIndex%2?'hammer':'bucket'});}
 function update(dt){
  if(mode!=='play')return;time+=dt;invincible=Math.max(0,invincible-dt);
  if(swing){const s=swing;s.elapsed+=dt;const u=clamp(s.elapsed/s.duration,0,1),ease=u*u*(3-2*u);const x=s.from.x+(s.to.x-s.from.x)*ease,y=clamp(s.from.y+(s.to.y-s.from.y)*ease-Math.sin(Math.PI*u)*Math.min(54,distance(s.from,s.to)*.15),40,625);
-  const hit=moveBody(x,y);
-  if(hit){swing=null;if(hit==='land')resting=null;else beginFall()}
+  const hit=moveBody(x,y,false);
+  if(hit){swing=null;resting=null}
   else if(u>=1){swing=null;impact(s.target);if(s.target.kind==='wall')resting={kind:'wall',side:s.target.side};else if(s.target.kind!=='platform')beginFall()}
  }else if(falling){
   falling.vy=Math.min(760,falling.vy+940*dt);
   const hit=moveBody(hero.x+falling.vx*dt,hero.y+falling.vy*dt);
   if(hit==='land'){falling=null;resting=null}
-  else if(hit==='side'){falling.vx=0;const vertical=moveBody(hero.x,hero.y+falling.vy*dt);if(vertical==='land')falling=null;else if(vertical==='ceiling')falling.vy=0}
-  else if(hit==='ceiling')falling.vy=0;
  }
- if(cases[level].hazard&&time>=nextDrop&&wonAt===null){spawnHazard();nextDrop=time+3.2}
+ // Falling equipment is disabled in every current case following playtesting.
+ // Keep the opt-in mechanism dormant unless a future case explicitly enables it.
+ if(cases[level].hazard===true&&time>=nextDrop&&wonAt===null){spawnHazard();nextDrop=time+3.2}
  for(const h of hazards){h.age+=dt;if(h.age>=1.15){const old=h.y;h.y+=dt*350;if(Math.abs(hero.x-h.x)<29&&hero.y>=old-28&&hero.y<=h.y+28&&invincible===0){h.age=99;knock()}}}
  hazards=hazards.filter(h=>h.age<99&&h.y<H+45);
  for(const e of effects)e.age+=dt;effects=effects.filter(e=>e.age<.85);
@@ -275,6 +275,8 @@ buildRoster();init(0);showPicker();requestAnimationFrame(frame);
 </script>
 </body>
 </html>
+
+
 
 
 
