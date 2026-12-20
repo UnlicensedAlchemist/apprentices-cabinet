@@ -58,9 +58,10 @@ const roster=[
  {id:'rose',name:'Pink Web Hero',prefix:'rose',poses:{stand:[56,61,-5],swing:[52,65,-6],cling:[49,63,-12],fall:[54,60,0]},wrist:{stand:[16,-22],swing:[26,-24],cling:[18,-22],fall:[23,-12]}}
 ];
 let activeHero=roster[0],pickerReturn='brief';
+const villainRoster={moth:['bramble-builder','chimney-witch','moonstone-mason'],rose:['clockwork-crook','rooftop-rogue','phantom-contractor']};
 const art={};
 if(typeof Image!=='undefined'){
- for(const name of ['sky','wall-left','wall-right','deck-left','deck-right','crate','crate-debris',...roster.flatMap(h=>['stand','swing','cling','fall'].map(p=>h.prefix+'-'+p)),'contractor-dance-a','contractor-dance-b']){
+ for(const name of ['sky','wall-left','wall-right','deck-left','deck-right','crate','crate-debris',...roster.flatMap(h=>['stand','swing','cling','fall'].map(p=>h.prefix+'-'+p)),'contractor-dance-a','contractor-dance-b',...Object.values(villainRoster).flat()]){
   const img=new Image();img.src='assets/'+name+'.webp';art[name]=img;
  }
 }
@@ -91,7 +92,7 @@ function announce(s){$('announcement').textContent=s}
 function clearInput(){aim=null;pointer=null;selected=-1}
 function init(index){
  level=index;const c=cases[level];hero={...c.safe};resting=null;falling=null;targets=[];
- for(const [x,y] of c.perches){const kind=c.enemies.some(p=>p[0]===x&&p[1]===y)?'enemy':c.crates.some(p=>p[0]===x&&p[1]===y)?'crate':'perch';targets.push({x,y,kind,done:false})}
+ for(const [x,y] of c.perches){const kind=c.enemies.some(p=>p[0]===x&&p[1]===y)?'enemy':c.crates.some(p=>p[0]===x&&p[1]===y)?'crate':'perch';targets.push({x,y,kind,done:false,variant:kind==='enemy'?(c.enemies.findIndex(p=>p[0]===x&&p[1]===y)+level)%3:0})}
  hazards=[];effects=[];swing=null;clearInput();time=0;nextDrop=4;invincible=0;wonAt=null;dropIndex=0;updateHud();showBrief();
 }
 function updateHud(){const e=targets.filter(t=>t.kind==='enemy'&&!t.done).length,b=targets.filter(t=>t.kind==='crate'&&!t.done).length;$('enemies').textContent=e;$('crates').textContent=b;$('level').textContent=(level+1)+'/'+cases.length;return e+b}
@@ -224,7 +225,7 @@ function background(){
 function drawEnemy(t){
  const frame=Math.floor(time*3.6+t.y*.015)%2===0?'contractor-dance-a':'contractor-dance-b';
  ctx.save();ctx.translate(t.x,t.y);ctx.scale(t.x<240?1:-1,1);
- if(character(frame,62,25,68)){ctx.restore();return}
+ if(character(villainRoster[activeHero.id][t.variant??0],76,25,76)||character(frame,62,25,68)){ctx.restore();return}
  ctx.restore();
  const bob=Math.sin(time*6+t.y)*5;ctx.save();ctx.translate(t.x,t.y+bob);line(-8,5,-17,19,'#222c3b',7);line(8,5,18,18,'#222c3b',7);line(-10,-7,-21,-17+Math.sin(time*7+t.y)*8,'#ed985d',7);line(10,-7,21,-17-Math.sin(time*7+t.y)*8,'#ed985d',7);round(-13,-12,26,25,7,'#dc8657');rect(-12,-5,24,5,'#f9dc75');circle(0,-22,13,'#b9876e');round(-12,-26,24,9,4,'#342b4b');circle(-5,-22,2,'#fff0db');circle(5,-22,2,'#fff0db');round(-14,-34,28,8,4,'#f2bc56');round(-9,-40,18,12,5,'#f2bc56');ctx.restore()}
 function drawCrate(t){if(sprite('crate',t.x-19,t.y-13,38,39))return;const x=t.x-19,y=t.y-20;round(x,y,38,39,3,'#a96c48');rect(x+4,y+4,30,31,'#d3a56f');line(x+5,y+5,x+33,y+34,'#8e523e',5);line(x+33,y+5,x+5,y+34,'#8e523e',5);ctx.strokeStyle='#6d4650';ctx.lineWidth=2;ctx.strokeRect(x,y,38,39)}
