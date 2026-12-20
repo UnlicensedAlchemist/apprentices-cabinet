@@ -63,7 +63,7 @@ const environment=()=>level%2===0?(activeHero.id==='moth'?'conservatory':'factor
 const environmentArt=part=>{const theme=environment();const name=theme?theme+'-'+part:part;return ready(name)?name:part};
 const art={};
 if(typeof Image!=='undefined'){
- for(const name of ['sky','wall-left','wall-right','deck-left','deck-right','crate','crate-debris',...roster.flatMap(h=>['stand','swing','cling','fall'].map(p=>h.prefix+'-'+p)),'contractor-dance-a','contractor-dance-b',...Object.values(villainRoster).flat(),...['conservatory','factory'].flatMap(theme=>['sky','wall-left','wall-right','deck'].map(part=>theme+'-'+part))]){
+ for(const name of ['sky','wall-left','wall-right','deck-left','deck-right','crate','crate-debris',...roster.flatMap(h=>['stand','swing','cling','fall'].map(p=>h.prefix+'-'+p)),'contractor-dance-a','contractor-dance-b',...Object.values(villainRoster).flat(),'chimney-witch-animation',...['conservatory','factory'].flatMap(theme=>['sky','wall-left','wall-right','deck'].map(part=>theme+'-'+part))]){
   const img=new Image();img.src='assets/'+name+'.webp';art[name]=img;
  }
 }
@@ -76,6 +76,31 @@ function character(name,height,bottom,maxWidth=66,offsetX=0){
  const img=art[name],scale=Math.min(height/img.naturalHeight,maxWidth/img.naturalWidth);
  const w=img.naturalWidth*scale,h=img.naturalHeight*scale;
  return sprite(name,offsetX-w/2,bottom-h,w,h);
+}
+// Independently illustrated, registered poses: all frames share one fixed base.
+const chimneyAtlas='chimney-witch-animation',chimneyCell={w:352,h:224,base:211,scale:.475};
+function chimneyReady(){return ready(chimneyAtlas)&&art[chimneyAtlas].naturalWidth===chimneyCell.w*4&&art[chimneyAtlas].naturalHeight===chimneyCell.h*4}
+function chimneyIdleFrame(t){
+ const phase=(time+(t.y*.013))%5.2;
+ if(phase<3.65){const idle=[0,1,2,3,2,1];return idle[Math.floor(phase/.32)%idle.length]}
+ const gesture=[4,5,6,7,8,9];
+ return gesture[Math.min(5,Math.floor((phase-3.65)/.25))];
+}
+function drawChimneyFrame(frame){
+ if(!chimneyReady())return false;
+ const {w,h,base,scale}=chimneyCell;
+ ctx.drawImage(art[chimneyAtlas],frame%4*w,Math.floor(frame/4)*h,w,h,-w*scale/2,25-base*scale,w*scale,h*scale);
+ return true;
+}
+function villainName(t){return villainRoster[activeHero.id][t.variant??0]}
+function chimneyDefeat(e){return e.kind==='enemy'&&e.villain==='chimney-witch'&&e.heroId===activeHero.id&&chimneyReady()}
+function drawChimneyDefeat(e){
+ if(!chimneyDefeat(e))return;
+ const frame=e.age<.18?10:e.age<.38?11:12;
+ ctx.save();ctx.translate(e.x,e.y);ctx.scale(e.x<240?1:-1,1);
+ ctx.globalAlpha=clamp((.85-e.age)/.25,0,1);
+ ctx.shadowColor='#fff0c8';ctx.shadowBlur=5;
+ drawChimneyFrame(frame);ctx.restore();
 }
 const cases=[
  {title:'14 Moonflower Lane',brief:'An unauthorized third floor has been detected at 14 Moonflower Lane. The homeowners were not consulted. The witch builders have declined to provide documentation. Levitation does not exempt a structure from zoning regulations. Inspector dispatched.',safe:{x:125,y:610},perches:[[125,610],[350,530],[125,430],[350,340],[125,230],[350,125]],enemies:[[350,530],[125,430],[350,125]],crates:[[350,340],[125,230]],hazard:false},
@@ -147,7 +172,7 @@ function pick(p){
 }
 function webPoint(p){return {x:clamp(p.x,0,W),y:clamp(p.y,0,H)}}
 function startSwing(t,release=t){if(mode!=='play'||swing||wonAt!==null||!t||distance(hero,t)<8)return;const from={...hero},d=distance(from,t);const anchor=webPoint(release);resting=null;falling=null;swing={from,to:{x:t.x,y:t.y},target:t,elapsed:0,duration:clamp(d/730,.28,.72),kind:'swing',anchor};clearInput()}
-function impact(t){if(t.done||(t.kind!=='enemy'&&t.kind!=='crate'))return;t.done=true;effects.push({x:t.x,y:t.y,age:0,label:t.kind==='enemy'?'POW!':'CRACK!',kind:t.kind});announce(t.kind==='enemy'?'Unauthorized builder stopped!':'Crate smashed!');if(updateHud()===0){wonAt=time;hazards=[];announce('All construction removed!')}}
+function impact(t){if(t.done||(t.kind!=='enemy'&&t.kind!=='crate'))return;t.done=true;effects.push({x:t.x,y:t.y,age:0,label:t.kind==='enemy'?'POW!':'CRACK!',kind:t.kind,villain:t.kind==='enemy'?villainName(t):null,heroId:activeHero.id});announce(t.kind==='enemy'?'Unauthorized builder stopped!':'Crate smashed!');if(updateHud()===0){wonAt=time;hazards=[];announce('All construction removed!')}}
 // Forgiving one-way platforms: swings ignore scaffold collision entirely.
 // Falling characters land only when crossing a deck top downward, never
 // collide with its underside or side. Keep the existing foot/body bounds.
@@ -232,7 +257,8 @@ function drawEnemy(t){
  const frame=Math.floor(time*3.6+t.y*.015)%2===0?'contractor-dance-a':'contractor-dance-b';
  ctx.save();ctx.translate(t.x,t.y);ctx.scale(t.x<240?1:-1,1);
  ctx.shadowColor='#fff0c8';ctx.shadowBlur=5;
- if(character(villainRoster[activeHero.id][t.variant??0],95,25,95)||character(frame,78,25,85)){ctx.restore();return}
+ const villain=villainName(t);
+ if((villain==='chimney-witch'&&drawChimneyFrame(chimneyIdleFrame(t)))||character(villain,95,25,95)||character(frame,78,25,85)){ctx.restore();return}
  ctx.restore();
  const bob=Math.sin(time*6+t.y)*5;ctx.save();ctx.translate(t.x,t.y+bob);line(-8,5,-17,19,'#222c3b',7);line(8,5,18,18,'#222c3b',7);line(-10,-7,-21,-17+Math.sin(time*7+t.y)*8,'#ed985d',7);line(10,-7,21,-17-Math.sin(time*7+t.y)*8,'#ed985d',7);round(-13,-12,26,25,7,'#dc8657');rect(-12,-5,24,5,'#f9dc75');circle(0,-22,13,'#b9876e');round(-12,-26,24,9,4,'#342b4b');circle(-5,-22,2,'#fff0db');circle(5,-22,2,'#fff0db');round(-14,-34,28,8,4,'#f2bc56');round(-9,-40,18,12,5,'#f2bc56');ctx.restore()}
 function drawCrate(t){if(sprite('crate',t.x-19,t.y-13,38,39))return;const x=t.x-19,y=t.y-20;round(x,y,38,39,3,'#a96c48');rect(x+4,y+4,30,31,'#d3a56f');line(x+5,y+5,x+33,y+34,'#8e523e',5);line(x+33,y+5,x+5,y+34,'#8e523e',5);ctx.strokeStyle='#6d4650';ctx.lineWidth=2;ctx.strokeRect(x,y,38,39)}
@@ -262,7 +288,7 @@ function drawHero(){ctx.save();ctx.translate(hero.x,hero.y);if(invincible>0&&Mat
  line(-7,7,-13,19,'#d0b7f6',7);line(7,7,13,19,'#d0b7f6',7);line(-8,-8,-19,2,'#d0b7f6',6);line(8,-8,19,-14,'#d0b7f6',6);round(-10,-13,20,25,8,'#383664');circle(0,-7,4,'#e7bc69');round(-14,-34,28,28,11,'#c5b5eb');round(-12,-27,24,13,7,'#292d4b');circle(-5,-21,3.5,'#fcf4d7');circle(5,-21,3.5,'#fcf4d7');circle(19,-14,4,'#e0b96c');ctx.restore()}
 function warning(h){const p=.6+.4*Math.sin(time*14);ctx.globalAlpha=p;line(h.x,h.startY+15,h.x,H-36,'#f5b15c77',3);circle(h.x,h.startY,17,'#edb768');text('!',h.x,h.startY,24,'#382b35');ctx.globalAlpha=1}
 function drawHazard(h){if(h.age<1.15){warning(h);return}ctx.save();ctx.translate(h.x,h.y);ctx.rotate(h.age*5);if(h.kind==='hammer'){line(0,-6,0,18,'#b68655',7);round(-14,-13,28,12,3,'#b6c3d0')}else{round(-13,-12,26,24,4,'#de9d70');line(-12,-9,12,-9,'#fff1c8',3);ctx.strokeStyle='#d6dfeb';ctx.lineWidth=3;ctx.beginPath();ctx.arc(0,-10,11,Math.PI,0);ctx.stroke()}ctx.restore()}
-function burst(e){const p=e.age/.85;ctx.save();ctx.globalAlpha=1-p;if(e.kind==='crate')sprite('crate-debris',e.x-24-p*10,e.y-18+p*18,48+p*20,38+p*15);for(let i=0;i<8;i++){const a=i*Math.PI/4,r=7+p*46;circle(e.x+Math.cos(a)*r,e.y+Math.sin(a)*r,6+p*7,e.kind==='crate'?'#e1b57d':'#d8c9ed')}const cy=e.y-30-p*18;ctx.beginPath();for(let i=0;i<20;i++){const a=i*Math.PI/10,r=i%2?23:44;const x=e.x+Math.cos(a)*r,y=cy+Math.sin(a)*r*.6;i?ctx.lineTo(x,y):ctx.moveTo(x,y)}ctx.closePath();ctx.fillStyle='#ffe29a';ctx.fill();text(e.label,e.x,cy,17,'#522a47');ctx.restore()}
+function burst(e){const duration=chimneyDefeat(e)?.38:.85;if(e.age>=duration)return;const p=e.age/duration;ctx.save();ctx.globalAlpha=1-p;if(e.kind==='crate')sprite('crate-debris',e.x-24-p*10,e.y-18+p*18,48+p*20,38+p*15);for(let i=0;i<8;i++){const a=i*Math.PI/4,r=7+p*46;circle(e.x+Math.cos(a)*r,e.y+Math.sin(a)*r,6+p*7,e.kind==='crate'?'#e1b57d':'#d8c9ed')}const cy=e.y-30-p*18;ctx.beginPath();for(let i=0;i<20;i++){const a=i*Math.PI/10,r=i%2?23:44;const x=e.x+Math.cos(a)*r,y=cy+Math.sin(a)*r*.6;i?ctx.lineTo(x,y):ctx.moveTo(x,y)}ctx.closePath();ctx.fillStyle='#ffe29a';ctx.fill();text(e.label,e.x,cy,17,'#522a47');ctx.restore()}
 // Keep the exact release dot, but visually begin the thread at the illustrated
 // wrist instead of the middle of the character. Legacy art retains its origin.
 function webOrigin(){
@@ -277,7 +303,7 @@ function draw(){background();for(const t of targets){if(t.done||t.kind==='perch'
  if(swing&&swing.kind==='swing'&&(swing.target.kind!=='air'||swing.elapsed<.12)){const a=swing.anchor,o=webOrigin();line(o.x,o.y,a.x,a.y,'#e5e6f7',3);circle(a.x,a.y,5,'#f7e8b4')}
  if(aim){const a=webPoint(aim.point),t=pick(a),o=webOrigin();ctx.setLineDash([7,7]);line(o.x,o.y,a.x,a.y,'#fff3cb',3);ctx.setLineDash([]);circle(a.x,a.y,5,'#f7e8b4');if(t.kind==='enemy'||t.kind==='crate'){ctx.strokeStyle='#ffe4a0';ctx.lineWidth=2;ctx.beginPath();ctx.arc(t.x,t.y,32,0,Math.PI*2);ctx.stroke()}}
  if(selected>=0){const t=targets[selected];ctx.strokeStyle='#fff0a1';ctx.lineWidth=3;ctx.beginPath();ctx.arc(t.x,t.y,31,0,Math.PI*2);ctx.stroke()}
- for(const h of hazards)drawHazard(h);drawHero();for(const e of effects)burst(e);
+ for(const h of hazards)drawHazard(h);for(const e of effects)drawChimneyDefeat(e);drawHero();for(const e of effects)burst(e);
  // Gentle visual hand cue, always available at the initial perch.
  if(mode==='play'&&time<5&&!swing&&!aim&&targets.every(t=>!t.done)){const t=targets.find(t=>t.kind==='enemy');const p=(time%1.5)/1.5;ctx.setLineDash([4,8]);line(hero.x,hero.y-15,t.x,t.y,'#f9eac078',2);ctx.setLineDash([]);const x=hero.x+(t.x-hero.x)*p,y=hero.y+(t.y-hero.y)*p;circle(x,y,12,'#f9eac050');text('☝',x,y,23)}
  if(wonAt!==null){circle(240,330,36,'#438c79');text('✓',240,330,47)}
