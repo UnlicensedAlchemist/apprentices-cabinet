@@ -27,9 +27,37 @@
     {id:'eye',name:'Eyeball',w:575,h:399,bubbles:[
       [285,128,85,'teal'],[209,171,85,'teal'],[366,169,85,'teal'],[286,218,88,'purple'],
       [203,257,87,'teal'],[372,253,87,'teal'],[286,309,86,'teal']
+    ]},
+    // Second tray page: approved new sprite sheet, cropped without redrawing.
+    {id:'fire',name:'Fire',w:444,h:440,bubbles:[
+      [231,114,79,'orange'],[181,194,79,'orange'],[265,194,79,'orange'],
+      [136,273,80,'orange'],[223,272,80,'gold'],[309,273,80,'orange'],
+      [118,356,80,'orange'],[220,357,80,'gold'],[323,356,80,'orange']
+    ]},
+    {id:'blood',name:'Blood drop',w:402,h:440,bubbles:[
+      [202,112,79,'red'],[159,191,79,'red'],[245,191,79,'red'],
+      [114,271,79,'red'],[201,271,79,'red'],[288,269,79,'red'],
+      [72,346,79,'red'],[155,350,79,'red'],[240,350,79,'red'],[325,346,79,'red']
+    ]},
+    {id:'broom',name:'Witch broom',w:450,h:447,bubbles:[
+      [228,46,60,'purple'],[228,108,60,'purple'],[228,169,60,'purple'],
+      [149,295,70,'gold'],[226,295,70,'gold'],[303,295,70,'gold'],
+      [105,365,72,'gold'],[183,366,72,'gold'],[268,368,72,'gold'],[349,365,72,'gold']
+    ]},
+    {id:'witch-cat',name:'Witch cat',w:425,h:447,bubbles:[
+      [137,230,70,'purple'],[216,230,70,'purple'],
+      [106,301,70,'teal'],[180,301,70,'teal'],[256,300,70,'teal'],
+      [69,369,70,'purple'],[146,370,70,'purple'],[223,370,70,'purple'],[297,370,70,'purple']
     ]}
   ].map(t=>({...t,asset:'assets/toy-'+t.id+'.webp',bubbles:t.bubbles.map(([x,y,d,color],id)=>({id,x,y,d,color}))}));
   const byId=id=>TOYS.find(t=>t.id===id);
+  const PAGE_SIZE=4,PAGE_COUNT=Math.ceil(TOYS.length/PAGE_SIZE);
+  const pageFor=id=>Math.max(0,Math.floor(TOYS.findIndex(t=>t.id===id)/PAGE_SIZE));
+  function toysOnPage(page){
+    const valid=Number.isInteger(page)&&page>=0&&page<PAGE_COUNT?page:0;
+    return TOYS.slice(valid*PAGE_SIZE,(valid+1)*PAGE_SIZE);
+  }
+  const bubbleAsset=color=>'assets/bubble-'+({cream:'gold',orange:'gold',red:'pink'}[color]||color)+'.webp';
   function fresh(){
     return {selected:TOYS[0].id,muted:false,musicMuted:false,toys:Object.fromEntries(TOYS.map(t=>[t.id,{flipped:false,popped:t.bubbles.map(()=>false)}]))};
   }
@@ -72,5 +100,5 @@
     }
     return hits.sort((a,b)=>a.t-b.t||a.d-b.d).map(h=>h.id);
   }
-  return {KEY,TOYS,byId,fresh,restore,pop,isComplete,flip,select,reset,swipeHits};
+  return {KEY,TOYS,byId,PAGE_SIZE,PAGE_COUNT,pageFor,toysOnPage,bubbleAsset,fresh,restore,pop,isComplete,flip,select,reset,swipeHits};
 });

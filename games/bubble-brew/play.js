@@ -3,6 +3,7 @@ const G=window.BubbleBrew,$=id=>document.getElementById(id);
 const area=$('toyArea'),board=$('board'),tray=$('tray'),music=$('music'),sparkles=$('sparkles');
 let state;try{state=G.restore(localStorage.getItem(G.KEY))}catch{state=G.fresh()}
 let pointers=new Map(),bubbleButtons=[],miniBoards=[],flipUntil=0;
+let trayPage=G.pageFor(state.selected);
 let musicActivated=false,sparkleTimer;
 music.volume=.65;
 function startMusic(){
@@ -38,7 +39,7 @@ function celebrate(){
 function save(){try{localStorage.setItem(G.KEY,JSON.stringify(state))}catch{}}
 const toy=()=>G.byId(state.selected);
 const toyState=()=>state.toys[state.selected];
-function bubbleAsset(color){return 'assets/bubble-'+(color==='cream'?'gold':color)+'.webp'}
+const bubbleAsset=G.bubbleAsset;
 function img(src,cls){const i=document.createElement('img');i.src=src;i.className=cls;i.alt='';i.draggable=false;return i}
 function register(el,b,t){el.style.left=b.x/t.w*100+'%';el.style.top=b.y/t.h*100+'%';el.style.width=b.d/t.w*100*.96+'%';el.style.height=b.d/t.h*100*.96+'%'}
 function fit(el,w,h,maxW,maxH){const scale=Math.max(0,Math.min(maxW/w,maxH/h));el.style.width=w*scale+'px';el.style.height=h*scale+'px'}
@@ -48,7 +49,7 @@ function resize(){
 }
 function makeTray(){
   tray.replaceChildren();miniBoards=[];
-  for(const t of G.TOYS){
+  for(const t of G.toysOnPage(trayPage)){
     const b=document.createElement('button');b.type='button';b.className='toy-choice';b.dataset.toy=t.id;b.setAttribute('aria-label',t.name);
     const mini=document.createElement('span');mini.className='mini-toy';
     const body=img(t.asset,'mini-body');mini.append(body);
@@ -56,6 +57,14 @@ function makeTray(){
     b.append(mini);tray.append(b);miniBoards.push({mini,t,button:b});
     b.onclick=()=>{startMusic();if(t.id===state.selected)return;G.select(state,t.id);save();renderBoard()};
   }
+  // Keep the large, directly recognizable thumbnails instead of squeezing
+  // eight tiny tap targets into the original four-toy tray.
+  const more=document.createElement('button');more.type='button';more.className='tray-page';
+  more.textContent=trayPage===G.PAGE_COUNT-1?'←':'→';
+  more.setAttribute('aria-label',trayPage===G.PAGE_COUNT-1?'First four toys':'More toys');
+  more.title=trayPage===G.PAGE_COUNT-1?'First four toys':'More toys';
+  more.onclick=()=>{startMusic();trayPage=(trayPage+1)%G.PAGE_COUNT;makeTray();renderState();resize();tray.querySelector('.tray-page')?.focus({preventScroll:true})};
+  tray.append(more);
 }
 function clearGesture(){pointers.clear()}
 function renderBoard(){
@@ -148,10 +157,10 @@ $('flip').onclick=()=>{
 $('gear').onclick=()=>{clearGesture();$('settings').showModal()};
 $('mute').onclick=()=>{state.muted=!state.muted;save();renderState();if(!state.muted)unlock()};
 $('musicMute').onclick=()=>{state.musicMuted=!state.musicMuted;save();renderState();if(state.musicMuted)stopMusic();else startMusic()};
-$('reset').onclick=()=>{state=G.reset(state);save();$('settings').close();renderBoard()};
+$('reset').onclick=()=>{state=G.reset(state);trayPage=G.pageFor(state.selected);makeTray();save();$('settings').close();renderBoard()};
 $('close').onclick=()=>$('settings').close();
 window.addEventListener('resize',resize);
-window.addEventListener('pageshow',e=>{if(!e.persisted)return;try{state=G.restore(localStorage.getItem(G.KEY))}catch{};if(state.musicMuted)stopMusic();else if(musicActivated)startMusic();renderBoard()});
+window.addEventListener('pageshow',e=>{if(!e.persisted)return;try{state=G.restore(localStorage.getItem(G.KEY))}catch{};if(state.musicMuted)stopMusic();else if(musicActivated)startMusic();trayPage=G.pageFor(state.selected);makeTray();renderBoard()});
 new ResizeObserver(resize).observe(area);
 new ResizeObserver(resize).observe(tray);
 makeTray();renderBoard();

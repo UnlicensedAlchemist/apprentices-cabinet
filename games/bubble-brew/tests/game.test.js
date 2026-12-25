@@ -1,12 +1,12 @@
 const test=require('node:test'),assert=require('node:assert/strict'),G=require('../game.js');
 const fs=require('node:fs'),path=require('node:path');
-test('four approved toy bodies, exact socket counts, every bubble fits within its artwork',()=>{
-  assert.deepEqual(G.TOYS.map(t=>[t.id,t.bubbles.length]),[['potion',16],['mushroom',11],['moon',7],['eye',7]]);
+test('eight approved toy bodies, exact socket counts, every bubble fits within its artwork',()=>{
+  assert.deepEqual(G.TOYS.map(t=>[t.id,t.bubbles.length]),[['potion',16],['mushroom',11],['moon',7],['eye',7],['fire',9],['blood',10],['broom',10],['witch-cat',9]]);
   for(const t of G.TOYS){
     assert.ok(fs.existsSync(path.join(__dirname,'..',t.asset)));
     for(const b of t.bubbles){
       assert.ok(b.x-b.d/2>=0&&b.y-b.d/2>=0&&b.x+b.d/2<=t.w&&b.y+b.d/2<=t.h);
-      assert.ok(fs.existsSync(path.join(__dirname,'..','assets','bubble-'+(b.color==='cream'?'gold':b.color)+'.webp')));
+      assert.ok(fs.existsSync(path.join(__dirname,'..',G.bubbleAsset(b.color))));
       for(const other of t.bubbles)if(other.id!==b.id){assert.ok(Math.hypot(b.x-other.x,b.y-other.y)>(b.d+other.d)*.43,'overlapping bubbles: '+t.id)}
     }
   }
@@ -53,4 +53,27 @@ test('music is separately switchable, and old mute preferences are honored',()=>
   assert.equal(G.restore(JSON.stringify(s)).musicMuted,true);
   assert.equal(G.reset(s).musicMuted,true);
   assert.equal(G.reset(s).muted,false);
+});
+
+test('four toys per tray page, with the original order preserved',()=>{
+  assert.equal(G.PAGE_COUNT,2);
+  assert.deepEqual(G.toysOnPage(0).map(t=>t.id),['potion','mushroom','moon','eye']);
+  assert.deepEqual(G.toysOnPage(1).map(t=>t.id),['fire','blood','broom','witch-cat']);
+  assert.deepEqual(G.toysOnPage(99),G.toysOnPage(0));
+  for(const t of G.TOYS)assert.ok(G.toysOnPage(G.pageFor(t.id)).includes(t));
+});
+test('old four-toy saves extend safely with four independently saved new toys',()=>{
+  const old=G.fresh();for(const id of ['fire','blood','broom','witch-cat'])delete old.toys[id];
+  G.select(old,'moon');G.pop(old,1);G.flip(old);old.muted=true;old.musicMuted=false;
+  const next=G.restore(JSON.stringify(old));
+  assert.equal(next.selected,'moon');assert.deepEqual(next.toys.moon,old.toys.moon);
+  assert.equal(next.muted,true);assert.equal(next.musicMuted,false);
+  for(const id of ['fire','blood','broom','witch-cat']){
+    assert.ok(next.toys[id].popped.every(x=>!x));assert.equal(next.toys[id].flipped,false);
+    G.select(next,id);assert.ok(G.pop(next,1));G.flip(next);
+  }
+  assert.deepEqual(G.restore(JSON.stringify(next)),next);
+  assert.deepEqual(next.toys.moon,old.toys.moon);
+  const reset=G.reset(next);assert.equal(reset.selected,'potion');
+  assert.ok(Object.values(reset.toys).every(t=>!t.flipped&&t.popped.every(x=>!x)));
 });
