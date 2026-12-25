@@ -1,0 +1,60 @@
+const test=require('node:test'),assert=require('node:assert/strict'),G=require('../game.js');
+const fs=require('node:fs'),path=require('node:path');
+test('500 deterministic layouts have every edible type, clear sprite separation and reachable edges',()=>{
+  for(let n=0;n<500;n++){
+    const a=G.layout(n);assert.equal(a.length,G.TOTAL);assert.deepEqual(a,G.layout(n));
+    assert.equal(new Set(a.map(p=>p.id)).size,G.TOTAL);
+    for(const [type,t] of Object.entries(G.TYPES))assert.equal(a.filter(p=>p.type===type).length,t.count);
+    for(const p of a){
+      assert.ok(p.x-p.w/2>=0&&p.x+p.w/2<=G.W&&p.y-p.h/2>=100&&p.y+p.h/2<=G.H);
+      for(const q of a)if(q.id!==p.id)assert.ok(Math.abs(p.x-q.x)>=(p.w+q.w)/2||Math.abs(p.y-q.y)>=(p.h+q.h)/2,'overlap '+n);
+    }
+    assert.ok(G.isClearable(a),'growth softlock '+n);
+  }
+  assert.notDeepEqual(G.layout(1),G.layout(2));
+});
+test('small fruit grows the player and bigger objects, including trees and other portals, are edible at the appropriate size',()=>{
+  const a=G.layout(),s=G.fresh(),eaten=new Set();
+  const big=a.find(p=>p.type==='apple-tree');s.x=big.x;s.y=big.y;
+  assert.ok(!G.canEat(big,G.START_RADIUS));
+  assert.equal(G.collect(s,a,eaten,0).eaten.length,0);
+  let mass=0;
+  for(const p of [...a].sort((a,b)=>a.need-b.need)){
+    if(eaten.has(p.id))continue;
+    assert.ok(G.canEat(p,G.radius(mass)),p.type);
+    s.x=p.x;s.y=p.y;
+    const r=G.collect(s,a,eaten,mass);assert.ok(r.eaten.some(e=>e.id===p.id));
+    assert.ok(r.mass>mass);mass=r.mass;
+  }
+  assert.ok(G.complete(s));assert.equal(s.eaten.length,G.TOTAL);
+  assert.equal(G.collect(s,a,eaten,mass).eaten.length,0);
+  assert.ok(G.radius(mass)>G.START_RADIUS);
+  assert.equal(eaten.size,G.TOTAL);assert.ok(a.filter(p=>p.type==='portal').every(p=>eaten.has(p.id)));
+  const next=G.next(s);assert.equal(next.round,1);assert.equal(next.eaten.length,0);
+});
+test('save and reset preserve chosen sound setting and current round; reject bad or duplicate IDs',()=>{
+  const a=G.layout(4),s=G.fresh(4,true),p=a.find(p=>p.type==='blueberry');
+  s.x=p.x;s.y=p.y;G.collect(s,a);
+  assert.deepEqual(G.restore(JSON.stringify(s)),s);
+  const bad=G.restore({version:G.VERSION,round:4,x:-55,y:99999,muted:true,eaten:[p.id,p.id,-1,'1',G.TOTAL]});
+  assert.deepEqual(bad.eaten,[p.id]);assert.equal(bad.x,0);assert.equal(bad.y,G.H);
+  assert.equal(G.next(bad).muted,true);assert.deepEqual(G.restore('bad json'),G.fresh());
+});
+test('movement remains bounded, and camera reaches every item in portrait and landscape',()=>{
+  const s=G.fresh();const start={x:s.x,y:s.y};assert.ok(G.move(s,{x:1500,y:900},.05));assert.ok(s.x>start.x&&s.y>start.y);
+  for(let i=0;i<200;i++)G.move(s,{x:-500,y:5000},.07);assert.equal(s.x,0);assert.equal(s.y,G.H);
+  for(const [w,h] of [[390,844],[844,390],[768,1024],[1366,768]])for(const p of G.layout()){
+    const v=G.camera(w,h,p.x,p.y),sx=(p.x-v.x)*v.scale,sy=(p.y-v.y)*v.scale;
+    assert.ok(sx>=-1e-5&&sx<=w+1e-5&&sy>=-1e-5&&sy<=h+1e-5);
+    const q=G.toWorld(v,sx,sy);assert.ok(Math.abs(q.x-p.x)<1e-5&&Math.abs(q.y-p.y)<1e-5);
+  }
+});
+test('all approved production artwork exists and is a WebP asset',()=>{
+  for(const name of ['orchard',...Object.keys(G.TYPES)]){
+    const b=fs.readFileSync(path.join(__dirname,'..','assets',name+'.webp'));
+    assert.equal(b.subarray(0,4).toString(),'RIFF');assert.equal(b.subarray(8,12).toString(),'WEBP');
+  }
+  const cabinet=fs.readFileSync(path.join(__dirname,'..','..','..','index.html'),'utf8');
+  assert.ok(cabinet.includes('href="games/insatiable-void/index.html"'));
+  assert.ok(cabinet.includes("keys:['"+G.KEY+"']"));
+});
