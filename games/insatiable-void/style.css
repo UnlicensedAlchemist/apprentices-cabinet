@@ -50,3 +50,20 @@ dialog .secondary{background:#ead1a2;color:#432c1c}
 .up{top:4px;left:50%;translate:-50% 0}.right{right:4px;top:50%;translate:0 -50%}.down{bottom:4px;left:50%;translate:-50% 0}.left{left:4px;top:50%;translate:0 -50%}
 .knob{position:absolute;left:50%;top:50%;width:50%;aspect-ratio:1;translate:-50% -50%;border-radius:50%;border:3px double #f4ce8a;background:radial-gradient(circle at 33% 24%,#e5b87a,#996337 55%,#684126 90%);box-shadow:0 4px 7px #211208c0,inset 0 1px 3px #ffe2a8}
 @media(orientation:landscape) and (max-height:520px){.steering{height:clamp(72px,20dvh,90px);min-height:72px}.thumbstick{width:62px}.direction{font-size:10px}}
+
+/* Each thumbnail is a layered preview from its actual board and collectible
+   artwork. No reading is needed to recognize a world or enter it. */
+.world-picker{display:flex;flex-direction:column;height:100vh;height:100dvh;max-width:1100px;margin:auto;padding:clamp(8px,1.8vw,20px);gap:clamp(8px,1.4vw,16px);background:radial-gradient(ellipse at top,#65452e,#34251b 80%);overflow:auto}
+.world-header{flex:none;display:grid;grid-template-columns:1fr 5fr 1fr;align-items:center;gap:8px}
+.world-header h1{margin:0;text-align:center;font-weight:normal;letter-spacing:.025em;font-size:clamp(19px,4vw,37px);line-height:1.1;color:#ffe8b6;text-shadow:0 2px 3px #25150b}
+.title-portal{width:clamp(45px,9vw,85px);justify-self:end;object-fit:contain}
+.world-grid{flex:1;min-height:0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));grid-template-rows:repeat(2,minmax(0,1fr));gap:clamp(8px,1.5vw,16px)}
+.world-card{position:relative;isolation:isolate;display:block;min-height:90px;overflow:hidden;border:4px double #e2b56d;border-radius:clamp(12px,2vw,24px);background:#513626;color:#fff1d4;box-shadow:0 3px 9px #24150bc0;text-decoration:none;touch-action:manipulation}
+.world-card:focus-visible{outline:3px solid #fff6d2;outline-offset:2px}
+.world-card:active{transform:scale(.98)}
+.world-land{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;pointer-events:none}
+.world-hero{position:absolute;left:17%;top:3%;width:69%;height:76%;object-fit:contain;filter:drop-shadow(0 3px 4px #23170d66);pointer-events:none}
+.world-accent{position:absolute;left:4%;bottom:19%;width:32%;height:40%;object-fit:contain;filter:drop-shadow(0 2px 3px #23170d55);pointer-events:none}
+.world-card span{position:absolute;left:0;right:0;bottom:0;text-align:center;padding:5px 3px 7px;background:linear-gradient(transparent,#21140bdf 45%);font-size:clamp(12px,2.1vw,21px);font-weight:bold;text-shadow:0 1px 4px #21140b}
+@media(orientation:portrait){.world-grid{grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:repeat(3,minmax(0,1fr))}.world-card span{font-size:clamp(11px,3.5vw,21px)}}
+@media(max-height:420px) and (orientation:landscape){.world-picker{padding:5px 10px 8px;gap:5px}.world-header .control.art{width:43px;height:43px}.title-portal{width:55px}.world-card span{font-size:13px;padding-bottom:4px}}

@@ -1,7 +1,8 @@
 /* Browser-independent DOM/canvas smoke test. Real phone rendering remains
    a separate visual and touch check. */
-const test=require('node:test'),assert=require('node:assert/strict'),vm=require('node:vm'),fs=require('node:fs'),path=require('node:path'),G=require('../game.js');
-test('asset readiness, bottom-only thumb steering, release-to-stop, save, settings and completion UI',async()=>{
+const test=require('node:test'),assert=require('node:assert/strict'),vm=require('node:vm'),fs=require('node:fs'),path=require('node:path'),Root=require('../game.js');
+for(const id of Object.keys(Root.WORLDS))test(id+': asset readiness, bottom-only thumb steering, saves, settings and completion',async()=>{
+  const G=Root.forWorld(id);
   const html=fs.readFileSync(path.join(__dirname,'..','index.html'),'utf8');
   const ids=[...html.matchAll(/\bid="([^"]+)"/g)].map(m=>m[1]);
   const canvasContext=new Proxy({},{
@@ -16,15 +17,15 @@ test('asset readiness, bottom-only thumb steering, release-to-stop, save, settin
     dispatch(event,data={}){this.listeners[event]?.({pointerId:1,pointerType:'touch',button:0,preventDefault(){},...data})}
   }
   const elements=Object.fromEntries(ids.map(id=>[id,new Element(id)])),doc=new Element('document');doc.hidden=false;doc.getElementById=id=>elements[id];
-  const frames=new Map(),storage=new Map(),win=new Element('window');let time=1,seq=0;win.InsatiableVoid=G;win.devicePixelRatio=1;
+  const frames=new Map(),storage=new Map(),win=new Element('window');let time=1,seq=0;win.InsatiableVoid=Root;win.devicePixelRatio=1;win.location={search:'?world='+id};
   class ImageMock{set src(src){this.source=src;queueMicrotask(()=>this.onload?.())}}
-  const context=vm.createContext({window:win,document:doc,Image:ImageMock,ResizeObserver:class{observe(){}},localStorage:{getItem:key=>storage.get(key)||null,setItem:(key,value)=>storage.set(key,value)},matchMedia:()=>({matches:false}),requestAnimationFrame:fn=>{frames.set(++seq,fn);return seq},cancelAnimationFrame:id=>frames.delete(id),performance:{now:()=>time},console});
+  const context=vm.createContext({window:win,document:doc,Image:ImageMock,ResizeObserver:class{observe(){}},localStorage:{getItem:key=>storage.get(key)||null,setItem:(key,value)=>storage.set(key,value)},matchMedia:()=>({matches:false}),requestAnimationFrame:fn=>{frames.set(++seq,fn);return seq},cancelAnimationFrame:id=>frames.delete(id),performance:{now:()=>time},URLSearchParams,console});
   vm.runInContext(fs.readFileSync(path.join(__dirname,'..','play.js'),'utf8'),context);
   await new Promise(resolve=>setImmediate(resolve));
-  assert.equal(elements.loading.hidden,true);assert.equal(elements.retry.hidden,true);
+  assert.equal(elements['world-picker'].hidden,true);assert.equal(elements.game.hidden,false);assert.equal(elements.loading.hidden,true);assert.equal(elements.retry.hidden,true);
   const read=()=>JSON.parse(storage.get(G.KEY));
   const tick=(n=1)=>{for(let i=0;i<n;i++){time+=16.67;const pending=[...frames.values()];frames.clear();pending.forEach(fn=>fn(time))}};
-  const initial=read(),berry=G.layout().find(p=>p.type==='blueberry');
+  const initial=read(),berry=G.layout().find(p=>p.id===0);
   elements.field.dispatch('pointerdown',{clientX:20,clientY:350});
   elements.field.dispatch('pointermove',{clientX:80,clientY:360});tick(20);
   elements.field.dispatch('pointerup',{clientX:80,clientY:360});assert.equal(read().x,initial.x);

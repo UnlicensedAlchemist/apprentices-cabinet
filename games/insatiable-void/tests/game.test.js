@@ -64,5 +64,46 @@ test('all approved production artwork exists and is a WebP asset',()=>{
   }
   const cabinet=fs.readFileSync(path.join(__dirname,'..','..','..','index.html'),'utf8');
   assert.ok(cabinet.includes('href="games/insatiable-void/index.html"'));
-  assert.ok(cabinet.includes("keys:['"+G.KEY+"']"));
+  assert.ok(cabinet.includes("keys:['"+G.KEY+"'"));
+});
+
+test('all five new worlds have deterministic clearable boards and isolated saves, without changing orchard progress',()=>{
+  const old=G.fresh(8,true),first=G.layout(8).find(p=>p.need<=G.START_RADIUS);
+  old.x=first.x;old.y=first.y;G.collect(old,G.layout(8));
+  const saved=JSON.stringify(old),keys=new Set();
+  for(const id of Object.keys(G.WORLDS)){
+    const game=G.forWorld(id);assert.ok(!keys.has(game.KEY));keys.add(game.KEY);
+    for(let round=0;round<300;round++){
+      const a=game.layout(round);
+      assert.equal(a.length,game.TOTAL);assert.ok(game.isClearable(a),id+' '+round);
+      assert.deepEqual(a,game.layout(round));
+      assert.equal(a.filter(p=>p.type==='portal').length,3);
+      for(const p of a){
+        assert.ok(p.x-p.w/2>=0&&p.x+p.w/2<=game.W&&p.y-p.h/2>=100&&p.y+p.h/2<=game.H);
+        for(const q of a)if(q.id!==p.id)assert.ok(Math.abs(p.x-q.x)>=(p.w+q.w)/2||Math.abs(p.y-q.y)>=(p.h+q.h)/2);
+      }
+    }
+    const session=game.fresh(6,true),items=game.layout(6);
+    for(const p of [...items].sort((a,b)=>a.need-b.need)){
+      session.x=p.x;session.y=p.y;game.collect(session,items);
+    }
+    assert.ok(game.complete(session));assert.equal(game.next(session).round,7);
+    assert.deepEqual(game.restore(JSON.stringify(session)),session);
+    assert.deepEqual(G.restore(saved),old);
+    assert.equal(game.KEY,id==='orchard'?G.KEY:G.KEY+':'+id);
+  }
+  assert.equal(keys.size,6);
+  assert.equal(G.forWorld('missing').id,'orchard');
+});
+test('all world selector destinations and new artwork paths exist',()=>{
+  const dir=path.join(__dirname,'..'),html=fs.readFileSync(path.join(dir,'index.html'),'utf8');
+  const cabinet=fs.readFileSync(path.join(dir,'..','..','index.html'),'utf8');
+  for(const id of Object.keys(G.WORLDS)){
+    const game=G.forWorld(id);
+    assert.ok(html.includes('href="?world='+id+'"'));
+    assert.ok(cabinet.includes("'"+game.KEY+"'"));
+    for(const asset of [game.background,...Object.keys(game.TYPES).map(k=>game.asset(k))]){
+      const b=fs.readFileSync(path.join(dir,asset));assert.equal(b.subarray(0,4).toString(),'RIFF');assert.equal(b.subarray(8,12).toString(),'WEBP');
+    }
+  }
 });

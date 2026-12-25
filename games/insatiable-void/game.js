@@ -1,13 +1,13 @@
-/* Original, deterministic orchard layout and forgiving hole-growth rules. */
+/* Shared deterministic layout and forgiving hole-growth rules for every world. */
 (function(root,factory){
   const api=factory();if(typeof module==='object'&&module.exports)module.exports=api;else root.InsatiableVoid=api;
 })(typeof globalThis!=='undefined'?globalThis:this,()=>{
   'use strict';
-  const W=1672,H=941,KEY='insatiableVoidV1',VERSION=1,MAX_ROUND=1000000;
+  const W=1672,H=941,VERSION=1,MAX_ROUND=1000000;
   const START={x:836,y:500},START_RADIUS=41,MAX_RADIUS=170,MOVE_SPEED=190;
   // Visual sprite width/height, minimum hole radius and growth value.
   // The orchard decor is not part of this list; everything listed is edible.
-  const TYPES={
+  const ORCHARD={
     leaf:{w:52,h:38,need:23,mass:1,count:12},
     blueberry:{w:38,h:37,need:20,mass:1,count:14},
     strawberry:{w:48,h:56,need:29,mass:2,count:14},
@@ -21,18 +21,43 @@
     'pear-tree':{w:210,h:196,need:116,mass:17,count:2},
     portal:{w:50,h:32,need:30,mass:6,count:3}
   };
-  const TOTAL=Object.values(TYPES).reduce((a,t)=>a+t.count,0);
+  // World-specific art and type names share the tested orchard's size ladder.
+  // The orchard retains its original seed, IDs, save key and exact layouts.
+  const WORLDS={
+    orchard:{title:'Enchanted Orchard',names:null,hero:'apple-tree',icons:['strawberry','blueberry','plum'],palette:'#526a38',edge:'rgba(47,65,30,.22)',border:'rgba(99,80,37,.48)'},
+    space:{title:'Cosmic Playground',names:['star','moon-pebble','comet','asteroid','ringed-planet','blue-planet','alien-egg','moon','ufo','gas-giant','galaxy','meteor'],hero:'gas-giant',icons:['star','ringed-planet','comet'],palette:'#273359',edge:'rgba(10,16,47,.32)',border:'rgba(199,167,241,.52)'},
+    underwater:{title:'Underwater Kingdom',names:['pearl','shell','starfish','sea-glass','spiral-shell','baby-axolotl','jellyfish','coral','treasure','axolotl','purple-coral','amphora'],hero:'axolotl',icons:['shell','baby-axolotl','starfish'],palette:'#38898b',edge:'rgba(17,66,83,.30)',border:'rgba(50,127,133,.60)'},
+    prehistoric:{title:'Prehistoric Valley',names:['amber','tooth','fern','ammonite','dino-egg','bone','large-fern','hatchling','fossil-rock','dinosaur','giant-fern','geode'],hero:'dinosaur',icons:['dino-egg','ammonite','amber'],palette:'#707d3b',edge:'rgba(44,56,22,.25)',border:'rgba(103,80,42,.50)'},
+    dragon:{title:'Dragon Highlands',names:['ruby','coin','shard','scale','dragon-egg','crystals','golden-egg','baby-dragon','hoard','dragon','amethyst','statue'],hero:'dragon',icons:['dragon-egg','ruby','shard'],palette:'#494f70',edge:'rgba(27,26,52,.28)',border:'rgba(170,146,201,.56)'},
+    rainbow:{title:'Rainbow Realm',names:['star','red-crystal','droplet','flower','blue-crystal','cloud','rainbow','cupcake','rainbow-box','unicorn','rainbow-crystals','castle'],hero:'unicorn',icons:['rainbow','droplet','red-crystal'],palette:'#9079ae',edge:'rgba(102,79,144,.22)',border:'rgba(162,117,181,.54)'}
+  };
+  function makeWorld(id='orchard'){
+  if(!Object.hasOwn(WORLDS,id))id='orchard';
+  const world=WORLDS[id],KEY=id==='orchard'?'insatiableVoidV1':'insatiableVoidV1:'+id;
+  const orchardTypes=Object.keys(ORCHARD).filter(k=>k!=='portal');
+  const types=world.names?Object.fromEntries(orchardTypes.map((k,i)=>[world.names[i],{...ORCHARD[k]}])):ORCHARD;
+  if(world.names){
+    // One additional collectible per new theme, with its count drawn from
+    // the same growth tier. Edible miniature portals remain in every world.
+    types[world.names[10]].count-=1;
+    types[world.names[11]]={...ORCHARD['pear-tree'],count:1};
+    types.portal={...ORCHARD.portal};
+  }
+  const TYPES=types,TOTAL=Object.values(TYPES).reduce((a,t)=>a+t.count,0);
+  const starter=world.names?{leaf:world.names[0],blueberry:world.names[1],strawberry:world.names[2]}:{leaf:'leaf',blueberry:'blueberry',strawberry:'strawberry'};
+  const background=id==='orchard'?'assets/orchard.webp':'assets/'+id+'/board.webp';
+  const asset=type=>type==='portal'||id==='orchard'?'assets/'+type+'.webp':'assets/'+id+'/'+type+'.webp';
   const clamp=(n,a,b)=>Math.max(a,Math.min(b,n));
   const validRound=n=>Number.isSafeInteger(n)&&n>=0&&n<MAX_ROUND?n:0;
   function rng(seed){let t=(seed+1)>>>0;return ()=>{t=(Math.imul(t,1664525)+1013904223)>>>0;return t/4294967296}}
   const overlap=(a,b,pad)=>Math.abs(a.x-b.x)<(a.w+b.w)/2+pad&&Math.abs(a.y-b.y)<(a.h+b.h)/2+pad;
   function layout(round=0){
-    round=validRound(round);const rand=rng(round*337+1847),items=[],remaining=Object.fromEntries(Object.entries(TYPES).map(([name,t])=>[name,t.count]));
+    round=validRound(round);const rand=rng(round*337+1847+Object.keys(WORLDS).indexOf(id)*131071),items=[],remaining=Object.fromEntries(Object.entries(TYPES).map(([name,t])=>[name,t.count]));
     const add=(type,x,y)=>{const t=TYPES[type];items.push({id:items.length,type,x,y,w:t.w,h:t.h,need:t.need,mass:t.mass});remaining[type]--};
     // An inviting ring of small food immediately around the starting portal.
-    add('blueberry',739,498);add('strawberry',910,415);add('blueberry',837,399);
-    add('strawberry',955,547);add('leaf',760,606);add('leaf',845,616);
-    add('blueberry',940,621);add('strawberry',710,416);
+    add(starter.blueberry,739,498);add(starter.strawberry,910,415);add(starter.blueberry,837,399);
+    add(starter.strawberry,955,547);add(starter.leaf,760,606);add(starter.leaf,845,616);
+    add(starter.blueberry,940,621);add(starter.strawberry,710,416);
     // Pack the large pieces first, with generous space between sprites. All
     // positions are reachable from the board edges and clear of the top HUD.
     const names=Object.keys(TYPES).sort((a,b)=>TYPES[b].w*TYPES[b].h-TYPES[a].w*TYPES[a].h);
@@ -53,7 +78,7 @@
         if(!chosen){
           for(let y=Math.ceil(minY);y<=maxY&&!chosen;y+=8)for(let x=Math.ceil(minX);x<=maxX&&!chosen;x+=8)if(fits(x,y,3))chosen={x,y};
         }
-        if(!chosen)throw Error('Orchard could not fit '+type);
+        if(!chosen)throw Error(world.title+' could not fit '+type);
         add(type,chosen.x,chosen.y);
       }
     }
@@ -120,5 +145,7 @@
     }
     return true;
   }
-  return {W,H,KEY,VERSION,START,START_RADIUS,MAX_RADIUS,MOVE_SPEED,MAX_ROUND,TYPES,TOTAL,clamp,layout,massFor,radius,canEat,intersects,fresh,restore,next,camera,toWorld,steering,moveVector,collect,complete,isClearable};
+  return {id,world,WORLDS,forWorld:makeWorld,background,asset,W,H,KEY,VERSION,START,START_RADIUS,MAX_RADIUS,MOVE_SPEED,MAX_ROUND,TYPES,TOTAL,clamp,layout,massFor,radius,canEat,intersects,fresh,restore,next,camera,toWorld,steering,moveVector,collect,complete,isClearable};
+  }
+  return makeWorld();
 });

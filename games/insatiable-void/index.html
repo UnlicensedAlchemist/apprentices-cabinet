@@ -5,18 +5,33 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#526a38">
 <title>The Insatiable Void</title>
-<link rel="stylesheet" href="style.css?v=2">
-<script src="game.js?v=2" defer></script>
-<script src="play.js?v=2" defer></script>
+<link rel="stylesheet" href="style.css?v=3">
+<script src="game.js?v=3" defer></script>
+<script src="play.js?v=3" defer></script>
 </head>
 <body>
-<main class="game" aria-label="The Insatiable Void">
+<main id="world-picker" class="world-picker" aria-label="Choose a world">
+  <header class="world-header">
+    <a class="control art" href="../../index.html" aria-label="Return to Cabinet"><img src="../bubble-brew/assets/home.webp" alt="" draggable="false"></a>
+    <h1>The Insatiable Void</h1>
+    <img class="title-portal" src="assets/portal.webp" alt="">
+  </header>
+  <nav class="world-grid" aria-label="Choose a world">
+      <a class="world-card" href="?world=orchard" aria-label="Enchanted Orchard"><img class="world-land" loading="lazy" src="assets/orchard.webp" alt=""><img class="world-hero" loading="lazy" src="assets/apple-tree.webp" alt=""><img class="world-accent" loading="lazy" src="assets/pumpkin.webp" alt=""><span>Enchanted Orchard</span></a>
+      <a class="world-card" href="?world=space" aria-label="Cosmic Playground"><img class="world-land" loading="lazy" src="assets/space/board.webp" alt=""><img class="world-hero" loading="lazy" src="assets/space/gas-giant.webp" alt=""><img class="world-accent" loading="lazy" src="assets/space/ringed-planet.webp" alt=""><span>Cosmic Playground</span></a>
+      <a class="world-card" href="?world=underwater" aria-label="Underwater Kingdom"><img class="world-land" loading="lazy" src="assets/underwater/board.webp" alt=""><img class="world-hero" loading="lazy" src="assets/underwater/axolotl.webp" alt=""><img class="world-accent" loading="lazy" src="assets/underwater/spiral-shell.webp" alt=""><span>Underwater Kingdom</span></a>
+      <a class="world-card" href="?world=prehistoric" aria-label="Prehistoric Valley"><img class="world-land" loading="lazy" src="assets/prehistoric/board.webp" alt=""><img class="world-hero" loading="lazy" src="assets/prehistoric/dinosaur.webp" alt=""><img class="world-accent" loading="lazy" src="assets/prehistoric/dino-egg.webp" alt=""><span>Prehistoric Valley</span></a>
+      <a class="world-card" href="?world=dragon" aria-label="Dragon Highlands"><img class="world-land" loading="lazy" src="assets/dragon/board.webp" alt=""><img class="world-hero" loading="lazy" src="assets/dragon/dragon.webp" alt=""><img class="world-accent" loading="lazy" src="assets/dragon/dragon-egg.webp" alt=""><span>Dragon Highlands</span></a>
+      <a class="world-card" href="?world=rainbow" aria-label="Rainbow Realm"><img class="world-land" loading="lazy" src="assets/rainbow/board.webp" alt=""><img class="world-hero" loading="lazy" src="assets/rainbow/unicorn.webp" alt=""><img class="world-accent" loading="lazy" src="assets/rainbow/rainbow.webp" alt=""><span>Rainbow Realm</span></a>
+  </nav>
+</main>
+<main id="game" class="game" aria-label="The Insatiable Void" hidden>
   <section class="scene" id="scene" aria-label="Enchanted Orchard">
     <canvas id="field" tabindex="0" aria-label="The magical void remains centered. Use the thumb control below or arrow keys to move. Eat smaller objects to grow."></canvas>
     <header class="hud">
-      <a class="control art" href="../../index.html" aria-label="Return to Cabinet"><img src="../bubble-brew/assets/home.webp" alt="" draggable="false"></a>
+      <a class="control art" href="index.html" aria-label="Choose another world"><img src="../bubble-brew/assets/home.webp" alt="" draggable="false"></a>
       <div class="progress" id="progress" role="progressbar" aria-label="Orchard collected" aria-valuemin="0" aria-valuemax="84" aria-valuenow="0">
-        <div class="fruit-icons" aria-hidden="true"><img src="assets/strawberry.webp" alt=""><img src="assets/blueberry.webp" alt=""><img src="assets/plum.webp" alt=""></div>
+        <div class="fruit-icons" aria-hidden="true"><img id="icon-0" alt=""><img id="icon-1" alt=""><img id="icon-2" alt=""></div>
         <div class="track"><span id="fill"></span></div>
       </div>
       <button class="control art" id="gear" type="button" aria-label="Settings"><img src="../bubble-brew/assets/gear.webp" alt="" draggable="false"></button>
@@ -26,8 +41,8 @@
     <div id="completion" class="completion" hidden>
       <div class="complete-panel">
         <div class="celebration" aria-hidden="true"><span>✦</span><img src="assets/portal.webp" alt=""><span>✦</span></div>
-        <span class="check" aria-label="Orchard cleared">✓</span>
-        <button class="control metal next" id="next" aria-label="Next orchard" type="button">➜</button>
+        <span class="check" id="check" aria-label="World cleared">✓</span>
+        <button class="control metal next" id="next" aria-label="Next board" type="button">➜</button>
       </div>
     </div>
   </section>
@@ -42,8 +57,8 @@
 <dialog id="settings" aria-labelledby="heading">
   <h2 id="heading">The Insatiable Void</h2>
   <button id="mute" type="button" aria-pressed="false">Sound on</button>
-  <button id="restart" type="button">Restart this orchard</button>
-  <button id="reset" type="button">Start over</button>
+  <button id="restart" type="button">Restart this board</button>
+  <button id="reset" type="button">Start this world over</button>
   <button id="close" class="secondary" type="button">Return to play</button>
 </dialog>
 </body>
