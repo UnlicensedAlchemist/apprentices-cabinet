@@ -42,10 +42,10 @@ dialog .secondary{background:#ead1a2;color:#432c1c}
 
 /* The bottom strip is a transparent input overlay on the full-screen
    painting. It never consumes layout space or displays a joystick. */
-.steering{position:absolute;z-index:2;left:0;right:0;bottom:0;height:min(35%,clamp(94px,17dvh,136px));background:transparent;border:0;touch-action:none;cursor:grab;outline:none}
+.steering{position:absolute;z-index:2;left:0;right:0;bottom:0;height:min(35%,clamp(145px,26dvh,220px));background:transparent;border:0;touch-action:none;cursor:grab;outline:none}
 .steering:active{cursor:grabbing}
 .steering:focus-visible{outline:3px solid #ffe3ae;outline-offset:-6px}
-@media(orientation:landscape) and (max-height:520px){.steering{height:min(35%,clamp(72px,20dvh,90px))}}
+@media(orientation:landscape) and (max-height:520px){.steering{height:min(35%,clamp(96px,28dvh,132px))}}
 
 /* Each thumbnail is a layered preview from its actual board and collectible
    artwork. No reading is needed to recognize a world or enter it. */

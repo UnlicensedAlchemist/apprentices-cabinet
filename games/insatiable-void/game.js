@@ -4,7 +4,7 @@
 })(typeof globalThis!=='undefined'?globalThis:this,()=>{
   'use strict';
   const BASE_W=1672,BASE_H=941,W=BASE_W*2,H=BASE_H*2,VERSION=2,MAX_ROUND=1000000;
-  const START={x:836,y:500},START_RADIUS=27,MOVE_SPEED=260;
+  const START={x:836,y:500},START_RADIUS=27,MOVE_SPEED=285;
   // Actual black opening is approximately 70% of the artwork width and
   // 53% as deep as it is wide. The glowing illustrated rim is not edible space.
   const OPENING_RATIO=.53,ART_WIDTH_RATIO=.70;
@@ -47,7 +47,8 @@
   const types=world.names?Object.fromEntries(orchardTypes.map((k,i)=>[world.names[i],{...ORCHARD[k]}])):ORCHARD;
   if(world.names){
     // One additional collectible per new theme, with its count drawn from
-    // the same growth tier. Edible miniature portals remain in every world.
+    // the same growth tier. Portal slots stay in the historical generator
+    // only to preserve deterministic placements and saved item IDs.
     types[world.names[10]].count-=1;
     types[world.names[11]]={...ORCHARD['pear-tree'],count:1};
     types.portal={...ORCHARD.portal};
@@ -111,8 +112,18 @@
   }
   function requiredRadius(p){const f=footprint(p);return Math.max(f.w,f.depth/OPENING_RATIO)*1.025}
   function ground(p){return {x:p.x,y:p.y+(p.type==='portal'?0:dimensions(p).h*.18)}}
+  // Retire stationary holes without changing IDs, positions, item counts
+  // or earned growth. The original generator still reserves those slots,
+  // so an existing save never loses progress or rearranges other objects.
+  function withoutStationaryHoles(items){
+    return items.map(p=>{
+      if(p.type!=='portal')return p;
+      const replacement={...p,type:starter.strawberry};
+      return {...replacement,need:requiredRadius(replacement)};
+    });
+  }
   function layout(round=0,layoutVersion=2){
-    if(layoutVersion===1)return legacyLayout(round);
+    if(layoutVersion===1)return withoutStationaryHoles(legacyLayout(round));
     round=validRound(round);
     const rand=rng(round*337+91371+Object.keys(WORLDS).indexOf(id)*131071),items=[];
     const remaining=Object.fromEntries(Object.entries(expanded).map(([k,v])=>[k,v.count]));
@@ -158,7 +169,7 @@
         add(type,chosen.x,chosen.y);placed++;
       }
     }
-    return items;
+    return withoutStationaryHoles(items);
   }
   function massFor(items,eaten){const ids=new Set(eaten);return items.reduce((n,p)=>n+(ids.has(p.id)?p.mass:0),0)}
   function growth(mass){let i=0;while(i+1<GROWTH.length&&mass>=GROWTH[i+1].mass)i++;const current=GROWTH[i],next=GROWTH[i+1];return {level:i+1,radius:current.r,progress:next?clamp((mass-current.mass)/(next.mass-current.mass),0,1):1,nextMass:next?.mass??null}}
@@ -184,8 +195,13 @@
   function next(state){return fresh((state.round+1)%MAX_ROUND,state.muted)}
   function camera(vw,vh,x,y,thumbHeight=0,r=START_RADIUS){
     vw=Math.max(1,vw);vh=Math.max(1,vh);
-    const playableHeight=vh-clamp(thumbHeight,0,vh*.35);
-    const scale=Math.max(vw/(BASE_W*.84),playableHeight/(BASE_H*.89))/zoomFactor(r),width=vw/scale,height=vh/scale;
+    const touchHeight=clamp(thumbHeight,0,vh*.35),playableHeight=vh-touchHeight;
+    // Enlarge the touch target without zooming out and cancelling the
+    // intended increase in apparent movement speed. Center above the actual
+    // touch area, but retain the earlier zoom reference.
+    const previousThumbHeight=Math.min(vh*.35,vw>vh&&vh<=520?clamp(vh*.20,72,90):clamp(vh*.17,94,136));
+    const zoomHeight=vh-Math.min(touchHeight,previousThumbHeight);
+    const scale=Math.max(vw/(BASE_W*.84),zoomHeight/(BASE_H*.89))/zoomFactor(r),width=vw/scale,height=vh/scale;
     return {scale,x:x-width/2,y:y-playableHeight/(2*scale),width,height};
   }
   function toWorld(view,x,y){return {x:view.x+x/view.scale,y:view.y+y/view.scale}}

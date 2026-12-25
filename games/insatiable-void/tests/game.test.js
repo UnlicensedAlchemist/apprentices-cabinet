@@ -89,7 +89,7 @@ test('all six expanded and legacy worlds have clearable deterministic separated 
         const a=game.layout(round,version),bounds=game.boardSize({layoutVersion:version});
         assert.equal(a.length,version===1?game.LEGACY_TOTAL:game.TOTAL);
         assert.ok(game.isClearable(a),id+' '+round);assert.deepEqual(a,game.layout(round,version));
-        assert.equal(a.filter(p=>p.type==='portal').length,version===1?3:5);
+        assert.equal(a.filter(p=>p.type==='portal').length,0);
         for(const p of a){
           assert.ok(p.x-p.w/2>=0&&p.x+p.w/2<=bounds.w&&p.y-p.h/2>=0&&p.y+p.h/2<=bounds.h);
           for(const q of a)if(q.id!==p.id)assert.ok(Math.abs(p.x-q.x)>=(p.w+q.w)/2||Math.abs(p.y-q.y)>=(p.h+q.h)/2);
@@ -130,7 +130,7 @@ test('active walking route can clear the orchard without teleporting or timing p
   assert.ok(G.complete(s));assert.ok(frames>1000);assert.ok(frames<100000);
 });
 test('thumb steering remains analog, radius-aware zoom keeps portal above thumb, and legacy bounds hold',()=>{
-  const s=G.fresh(),start={x:s.x,y:s.y};assert.equal(G.MOVE_SPEED,260);
+  const s=G.fresh(),start={x:s.x,y:s.y};assert.equal(G.MOVE_SPEED,285);
   assert.deepEqual(G.steering(2,3),{x:0,y:0});
   assert.equal(Math.hypot(G.steering(120,0).x,G.steering(120,0).y),1);
   assert.ok(G.steering(20,0).x>0&&G.steering(20,0).x<1);
@@ -138,11 +138,11 @@ test('thumb steering remains analog, radius-aware zoom keeps portal above thumb,
   assert.ok(G.moveVector(s,{x:1,y:1},.05));assert.ok(Math.abs(Math.hypot(s.x-start.x,s.y-start.y)-G.MOVE_SPEED*.05)<1e-5);
   for(let i=0;i<250;i++)G.moveVector(s,{x:-1,y:1},.07);assert.equal(s.x,0);assert.equal(s.y,G.H);
   const old=G.fresh(0,false,1);for(let i=0;i<250;i++)G.moveVector(old,{x:1,y:1},.07);assert.equal(old.x,G.BASE_W);assert.equal(old.y,G.BASE_H);
-  for(const [w,h,thumb] of [[390,844,136],[844,390,78],[768,1024,136],[1366,768,130]])for(const r of G.GROWTH.map(g=>g.r)){
+  for(const [w,h,thumb] of [[390,844,219],[844,390,109],[768,1024,220],[1366,768,200]])for(const r of G.GROWTH.map(g=>g.r)){
     const v=G.camera(w,h,0,G.H,thumb,r),sx=-v.x*v.scale,sy=(G.H-v.y)*v.scale;
     assert.ok(Math.abs(sx-w/2)<1e-5&&Math.abs(sy-(h-thumb)/2)<1e-5);
     assert.ok(Math.abs(v.width*v.scale-w)<1e-5&&Math.abs(v.height*v.scale-h)<1e-5);
-    assert.deepEqual(G.toWorld(v,sx,sy),{x:0,y:G.H});
+    const world=G.toWorld(v,sx,sy);assert.ok(Math.abs(world.x)<1e-5&&Math.abs(world.y-G.H)<1e-5);
     if(r>G.START_RADIUS)assert.ok(v.scale<G.camera(w,h,0,G.H,thumb).scale);
   }
 });
@@ -155,5 +155,34 @@ test('all world selector destinations, original approved artwork and save keys s
     for(const asset of [game.background,...Object.keys(game.TYPES).map(k=>game.asset(k))]){
       const b=fs.readFileSync(path.join(dir,asset));assert.equal(b.subarray(0,4).toString(),'RIFF');assert.equal(b.subarray(8,12).toString(),'WEBP');
     }
+  }
+});
+
+test('larger touch area preserves previous zoom while moving portal above the thumb',()=>{
+  const css=fs.readFileSync(path.join(__dirname,'..','style.css'),'utf8');
+  assert.ok(css.includes('height:min(35%,clamp(145px,26dvh,220px))'));
+  assert.ok(css.includes('height:min(35%,clamp(96px,28dvh,132px))'));
+  for(const [w,h,previous,larger] of [[390,844,136,219],[844,390,78,109],[768,1024,136,220],[1366,768,130.56,199.68]]){
+    const a=G.camera(w,h,G.START.x,G.START.y,previous),b=G.camera(w,h,G.START.x,G.START.y,larger);
+    assert.ok(larger>previous);assert.equal(a.scale,b.scale);
+    assert.ok(Math.abs((G.START.y-b.y)*b.scale-(h-larger)/2)<1e-5);
+    assert.ok(G.MOVE_SPEED*b.scale>260*a.scale);
+  }
+});
+test('stationary portal slots retain earned growth in old saves but no other portals are drawn or collected',()=>{
+  for(const id of Object.keys(G.WORLDS)){
+    const game=G.forWorld(id),old=game.legacyLayout(7),newItems=game.layout(7,1);
+    const former=old.filter(p=>p.type==='portal');
+    assert.equal(former.length,3);
+    for(const p of former){
+      const replacement=newItems.find(q=>q.id===p.id);
+      assert.ok(replacement);assert.notEqual(replacement.type,'portal');
+      assert.equal(replacement.mass,p.mass);assert.equal(replacement.x,p.x);assert.equal(replacement.y,p.y);
+    }
+    const saved={version:1,round:7,x:500,y:500,eaten:former.map(p=>p.id),muted:true};
+    const migrated=game.restore(saved);
+    assert.deepEqual(migrated.eaten,saved.eaten);
+    assert.equal(game.massFor(newItems,migrated.eaten),game.massFor(old,saved.eaten));
+    assert.equal(game.itemTotal(migrated),old.length);
   }
 });
