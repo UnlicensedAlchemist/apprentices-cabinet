@@ -1,12 +1,14 @@
 'use strict';
-const G=window.InsatiableVoid,$=id=>document.getElementById(id),field=$('field'),ctx=field.getContext('2d');
+const G=window.InsatiableVoid,$=id=>document.getElementById(id),field=$('field'),ctx=field.getContext('2d'),steer=$('steering'),stick=$('thumbstick'),knob=$('knob');
 let state;try{state=G.restore(localStorage.getItem(G.KEY))}catch{state=G.fresh()}
 let items=[],eatenSet=new Set(),mass=0,displayRadius=G.START_RADIUS;
 let vw=1,vh=1,dpr=1,view=G.camera(vw,vh,state.x,state.y);
-let pointer=null,goal=null,keys=new Set(),animations=[],stars=[],images={},ready=false,last=0,raf=0,finishAt=0,lastSave=0;
+let pointer=null,keys=new Set(),animations=[],stars=[],images={},ready=false,last=0,raf=0,finishAt=0,lastSave=0;
 const reduced=matchMedia('(prefers-reduced-motion: reduce)');
 function save(){try{localStorage.setItem(G.KEY,JSON.stringify(state))}catch{}}
-function clearInput(){pointer=null;goal=null;keys.clear()}
+function clearInput(){
+  pointer=null;keys.clear();stick.style.left='';stick.style.top='';knob.style.transform='';
+}
 function updateStatus(){
   const count=state.eaten.length;
   $('progress').setAttribute('aria-valuemax',String(G.TOTAL));$('progress').setAttribute('aria-valuenow',String(count));
@@ -48,7 +50,16 @@ function draw(now){
   view=G.camera(vw,vh,state.x,state.y);
   ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,vw,vh);
   ctx.save();ctx.scale(view.scale,view.scale);ctx.translate(-view.x,-view.y);
-  ctx.drawImage(images.orchard,0,0,G.W,G.H);
+  // Mirrored grass appears only beyond the traversable world and is
+  // slightly shaded. This keeps the active portal centered at the edges too.
+  for(let iy=-1;iy<=1;iy++)for(let ix=-1;ix<=1;ix++){
+    const x=ix*G.W,y=iy*G.H;
+    if(x+G.W<=view.x||x>=view.x+view.width||y+G.H<=view.y||y>=view.y+view.height)continue;
+    ctx.save();ctx.translate(x+(ix?G.W:0),y+(iy?G.H:0));ctx.scale(ix?-1:1,iy?-1:1);
+    ctx.drawImage(images.orchard,0,0,G.W,G.H);ctx.restore();
+    if(ix||iy){ctx.fillStyle='rgba(47,65,30,.22)';ctx.fillRect(x,y,G.W,G.H)}
+  }
+  ctx.strokeStyle='rgba(99,80,37,.48)';ctx.lineWidth=4;ctx.strokeRect(0,0,G.W,G.H);
   // A subtle expansion follows each successful meal. The approved portal
   // illustration is untouched; only a gentle halo is animated separately.
   const r=displayRadius,w=r*2.28,h=w*213/337;
@@ -93,22 +104,19 @@ function burst(x,y,now,count=6,large=false){
   for(let i=0;i<count;i++)stars.push({x,y,start:now,duration:large?1200:470+Math.random()*160,angle:i*Math.PI*2/count,distance:(large?180:42)+Math.random()*(large?120:45),size:(large?24:13)+Math.random()*(large?20:10),color:colors[i%colors.length]});
   if(stars.length>120)stars.splice(0,stars.length-120);
 }
-function getTarget(){
+function getVector(){
   if(keys.size){
-    let dx=0,dy=0;for(const k of keys){dx+=k==='ArrowLeft'?-1:k==='ArrowRight'?1:0;dy+=k==='ArrowUp'?-1:k==='ArrowDown'?1:0}
-    return {x:state.x+dx*500,y:state.y+dy*500};
+    let x=0,y=0;for(const k of keys){x+=k==='ArrowLeft'?-1:k==='ArrowRight'?1:0;y+=k==='ArrowUp'?-1:k==='ArrowDown'?1:0}
+    return {x,y};
   }
-  if(pointer)return G.toWorld(view,pointer.x,pointer.y);
-  return goal;
+  return pointer?G.steering(pointer.dx,pointer.dy):null;
 }
 function tick(now){
   raf=0;const dt=last?Math.min((now-last)/1000,.075):0;last=now;
   if(!ready||document.hidden)return;
   if(!$('settings').open&&!G.complete(state)){
-    const target=getTarget();
-    if(target){
-      G.move(state,target,dt);if(goal&&Math.hypot(goal.x-state.x,goal.y-state.y)<.5)goal=null;
-    }
+    const vector=getVector();
+    if(vector)G.moveVector(state,vector,dt);
     const result=G.collect(state,items,eatenSet,mass);mass=result.mass;
     if(result.eaten.length){
       for(const p of result.eaten){
@@ -118,7 +126,7 @@ function tick(now){
       plop();updateStatus();save();
       if(G.complete(state)){clearInput();finishAt=now+(reduced.matches?200:1000);burst(state.x,state.y,now,reduced.matches?12:38,true)}
     }
-    if(target&&now-lastSave>800){save();lastSave=now}
+    if(vector&&now-lastSave>800){save();lastSave=now}
   }
   const targetRadius=G.radius(mass);displayRadius=reduced.matches?targetRadius:displayRadius+(targetRadius-displayRadius)*Math.min(1,dt*10);
   if(Math.abs(targetRadius-displayRadius)<.05)displayRadius=targetRadius;
@@ -126,25 +134,35 @@ function tick(now){
   if(finishAt&&now>=finishAt){finishAt=0;$('completion').hidden=false}
   draw(now);schedule();
 }
-const point=e=>{const r=field.getBoundingClientRect();return{x:e.clientX-r.left,y:e.clientY-r.top}};
-field.addEventListener('pointerdown',e=>{
-  if(!ready||G.complete(state)||pointer||(e.pointerType==='mouse'&&e.button!==0))return;
-  e.preventDefault();unlock();const p=point(e);goal=null;pointer={id:e.pointerId,...p,startX:p.x,startY:p.y,dragging:false};try{field.setPointerCapture(e.pointerId)}catch{}
+const point=e=>{const r=steer.getBoundingClientRect();return{x:e.clientX-r.left,y:e.clientY-r.top,w:r.width,h:r.height}};
+steer.addEventListener('pointerdown',e=>{
+  if(!ready||G.complete(state)||pointer||$('settings').open||(e.pointerType==='mouse'&&e.button!==0))return;
+  e.preventDefault();unlock();const p=point(e);
+  pointer={id:e.pointerId,startX:p.x,startY:p.y,dx:0,dy:0};
+  // Touch anywhere in the lower strip to set a comfortable thumb origin.
+  const inset=Math.min(45,p.h/2);
+  stick.style.left=G.clamp(p.x,inset,Math.max(inset,p.w-inset))+'px';
+  stick.style.top=G.clamp(p.y,inset,Math.max(inset,p.h-inset))+'px';
+  knob.style.transform='translate(0,0)';
+  try{steer.setPointerCapture(e.pointerId)}catch{}
 });
-field.addEventListener('pointermove',e=>{
+steer.addEventListener('pointermove',e=>{
   if(pointer?.id!==e.pointerId)return;
-  const p=point(e);if(Math.hypot(p.x-pointer.startX,p.y-pointer.startY)>7)pointer.dragging=true;
-  pointer.x=p.x;pointer.y=p.y;
+  const p=point(e);pointer.dx=p.x-pointer.startX;pointer.dy=p.y-pointer.startY;
+  const v=G.steering(pointer.dx,pointer.dy);
+  knob.style.transform='translate('+v.x*24+'px,'+v.y*24+'px)';
 });
-function end(e,cancel=false){
+function end(e){
   if(pointer?.id!==e.pointerId)return;
-  const p=point(e);if(!cancel&&!pointer.dragging)goal=G.toWorld(view,p.x,p.y);
-  pointer=null;save();
+  clearInput();save();
 }
-field.addEventListener('pointerup',e=>end(e));field.addEventListener('pointercancel',e=>end(e,true));field.addEventListener('lostpointercapture',e=>end(e,true));
-field.addEventListener('keydown',e=>{if(!['ArrowLeft','ArrowRight','ArrowUp','ArrowDown'].includes(e.key))return;e.preventDefault();unlock();keys.add(e.key);goal=null});
-field.addEventListener('keyup',e=>{if(keys.delete(e.key)){e.preventDefault();save()}});
-field.addEventListener('blur',()=>{keys.clear()});window.addEventListener('blur',()=>{clearInput();save()});
+steer.addEventListener('pointerup',end);steer.addEventListener('pointercancel',end);steer.addEventListener('lostpointercapture',end);
+for(const el of [field,steer]){
+  el.addEventListener('keydown',e=>{if(!['ArrowLeft','ArrowRight','ArrowUp','ArrowDown'].includes(e.key))return;e.preventDefault();unlock();keys.add(e.key)});
+  el.addEventListener('keyup',e=>{if(keys.delete(e.key)){e.preventDefault();save()}});
+  el.addEventListener('blur',()=>keys.clear());
+}
+window.addEventListener('blur',()=>{clearInput();save()});
 $('settings').addEventListener('close',clearInput);
 $('gear').onclick=()=>{clearInput();save();$('settings').showModal()};
 $('close').onclick=()=>$('settings').close();

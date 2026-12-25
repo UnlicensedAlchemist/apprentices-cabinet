@@ -1,7 +1,7 @@
 /* Browser-independent DOM/canvas smoke test. Real phone rendering remains
    a separate visual and touch check. */
 const test=require('node:test'),assert=require('node:assert/strict'),vm=require('node:vm'),fs=require('node:fs'),path=require('node:path'),G=require('../game.js');
-test('asset readiness, tap-to-collect, drag steering, save, settings and completion UI',async()=>{
+test('asset readiness, bottom-only thumb steering, release-to-stop, save, settings and completion UI',async()=>{
   const html=fs.readFileSync(path.join(__dirname,'..','index.html'),'utf8');
   const ids=[...html.matchAll(/\bid="([^"]+)"/g)].map(m=>m[1]);
   const canvasContext=new Proxy({},{
@@ -9,7 +9,7 @@ test('asset readiness, tap-to-collect, drag steering, save, settings and complet
   });
   class Element{
     constructor(id){this.id=id;this.style={};this.listeners={};this.attrs={};this.hidden=id==='completion'||id==='retry';this.open=false}
-    getContext(){return canvasContext}getBoundingClientRect(){return {width:G.W,height:G.H,left:0,top:0}}
+    getContext(){return canvasContext}getBoundingClientRect(){return this.id==='steering'?{width:390,height:120,left:0,top:700}:{width:390,height:700,left:0,top:0}}
     addEventListener(event,fn){this.listeners[event]=fn}
     setAttribute(key,value){this.attrs[key]=value}
     setPointerCapture(){}showModal(){this.open=true}close(){this.open=false;this.listeners.close?.()}
@@ -24,17 +24,21 @@ test('asset readiness, tap-to-collect, drag steering, save, settings and complet
   assert.equal(elements.loading.hidden,true);assert.equal(elements.retry.hidden,true);
   const read=()=>JSON.parse(storage.get(G.KEY));
   const tick=(n=1)=>{for(let i=0;i<n;i++){time+=16.67;const pending=[...frames.values()];frames.clear();pending.forEach(fn=>fn(time))}};
-  const berry=G.layout().find(p=>p.type==='blueberry');
-  elements.field.dispatch('pointerdown',{clientX:berry.x,clientY:berry.y});
-  elements.field.dispatch('pointerup',{clientX:berry.x,clientY:berry.y});
-  tick(42);
-  assert.ok(read().eaten.includes(berry.id),'tap did not collect berry');
+  const initial=read(),berry=G.layout().find(p=>p.type==='blueberry');
+  elements.field.dispatch('pointerdown',{clientX:20,clientY:350});
+  elements.field.dispatch('pointermove',{clientX:80,clientY:360});tick(20);
+  elements.field.dispatch('pointerup',{clientX:80,clientY:360});assert.equal(read().x,initial.x);
+  elements.steering.dispatch('pointerdown',{clientX:180,clientY:760});tick(12);
+  assert.equal(read().x,initial.x,'touch alone must not move');
+  elements.steering.dispatch('pointermove',{clientX:105,clientY:760});
+  tick(32);elements.steering.dispatch('pointerup',{clientX:105,clientY:760});
+  assert.ok(read().eaten.includes(berry.id),'steering left did not collect berry');
   assert.ok(Number(elements.progress.attrs['aria-valuenow'])>=1);
-  const before=read().x;
-  elements.field.dispatch('pointerdown',{clientX:before,clientY:read().y});
-  elements.field.dispatch('pointermove',{clientX:before+160,clientY:read().y});
-  tick(20);elements.field.dispatch('pointerup',{clientX:before+160,clientY:read().y});
-  assert.ok(read().x>before);
+  const stopped=read();tick(30);assert.equal(read().x,stopped.x);assert.equal(read().y,stopped.y);
+  elements.steering.dispatch('pointerdown',{clientX:150,clientY:755});
+  elements.steering.dispatch('pointermove',{clientX:220,clientY:755});
+  tick(20);elements.steering.dispatch('pointerup',{clientX:220,clientY:755});
+  assert.ok(read().x>stopped.x);
   elements.gear.onclick();assert.equal(elements.settings.open,true);elements.mute.onclick();assert.equal(read().muted,true);
   elements.restart.onclick();assert.equal(read().eaten.length,0);assert.equal(read().muted,true);
   const completed=G.fresh();completed.eaten=G.layout().map(p=>p.id);storage.set(G.KEY,JSON.stringify(completed));

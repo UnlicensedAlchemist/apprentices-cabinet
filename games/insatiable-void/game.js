@@ -4,7 +4,7 @@
 })(typeof globalThis!=='undefined'?globalThis:this,()=>{
   'use strict';
   const W=1672,H=941,KEY='insatiableVoidV1',VERSION=1,MAX_ROUND=1000000;
-  const START={x:836,y:500},START_RADIUS=41,MAX_RADIUS=170;
+  const START={x:836,y:500},START_RADIUS=41,MAX_RADIUS=170,MOVE_SPEED=190;
   // Visual sprite width/height, minimum hole radius and growth value.
   // The orchard decor is not part of this list; everything listed is edible.
   const TYPES={
@@ -79,20 +79,28 @@
   }
   function next(state){return fresh((state.round+1)%MAX_ROUND,state.muted)}
   function camera(vw,vh,x,y){
-    // Fill either portrait or landscape; the camera clamps to the world
-    // boundaries, following the portal without constraining its steering.
+    // Keep the player exactly centered in the playfield, independent of the
+    // separate thumb pad. A narrow shaded orchard extension is rendered at
+    // the world edges rather than letting the portal drift toward a thumb.
     vw=Math.max(1,vw);vh=Math.max(1,vh);
-    const scale=Math.max(vw/W,vh/H),width=vw/scale,height=vh/scale;
-    return {scale,x:clamp(x-width/2,0,Math.max(0,W-width)),y:clamp(y-height/2,0,Math.max(0,H-height)),width,height};
+    const scale=Math.max(vw/(W*.84),vh/(H*.89)),width=vw/scale,height=vh/scale;
+    return {scale,x:x-width/2,y:y-height/2,width,height};
   }
   function toWorld(view,x,y){return {x:view.x+x/view.scale,y:view.y+y/view.scale}}
-  function move(state,target,dt){
-    const dx=clamp(target.x,0,W)-state.x,dy=clamp(target.y,0,H)-state.y;
-    const distance=Math.hypot(dx,dy);if(!distance)return false;
-    const travel=Math.min(distance,Math.max(0,Math.min(dt,.075))*380);
-    state.x=clamp(state.x+dx*travel/distance,0,W);
-    state.y=clamp(state.y+dy*travel/distance,0,H);
-    return travel>0;
+  function steering(dx,dy,range=44){
+    const distance=Math.hypot(dx,dy),dead=5;
+    if(distance<=dead)return {x:0,y:0};
+    const strength=clamp((distance-dead)/(Math.max(range,dead+1)-dead),0,1);
+    return {x:dx/distance*strength,y:dy/distance*strength};
+  }
+  function moveVector(state,vector,dt){
+    const length=Math.hypot(vector.x,vector.y);
+    if(!Number.isFinite(length)||!length||!Number.isFinite(dt))return false;
+    const travel=MOVE_SPEED*Math.max(0,Math.min(dt,.075))/Math.max(1,length);
+    const oldX=state.x,oldY=state.y;
+    state.x=clamp(state.x+vector.x*travel,0,W);
+    state.y=clamp(state.y+vector.y*travel,0,H);
+    return oldX!==state.x||oldY!==state.y;
   }
   function collect(state,items,eatenSet=new Set(state.eaten),mass=massFor(items,state.eaten)){
     const eaten=[];let r=radius(mass);
@@ -112,5 +120,5 @@
     }
     return true;
   }
-  return {W,H,KEY,VERSION,START,START_RADIUS,MAX_RADIUS,MAX_ROUND,TYPES,TOTAL,clamp,layout,massFor,radius,canEat,intersects,fresh,restore,next,camera,toWorld,move,collect,complete,isClearable};
+  return {W,H,KEY,VERSION,START,START_RADIUS,MAX_RADIUS,MOVE_SPEED,MAX_ROUND,TYPES,TOTAL,clamp,layout,massFor,radius,canEat,intersects,fresh,restore,next,camera,toWorld,steering,moveVector,collect,complete,isClearable};
 });
