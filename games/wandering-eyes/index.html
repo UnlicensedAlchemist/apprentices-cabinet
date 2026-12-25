@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#392518">
+<title>The Wandering Eyes</title>
+<link rel="stylesheet" href="style.css">
+<script src="game.js" defer></script>
+<script src="room.js" defer></script>
+</head>
+<body>
+<main class="game" aria-label="The Wandering Eyes">
+  <div id="viewport" class="viewport" aria-label="Search the magical room; drag to explore, pinch to zoom">
+    <div id="world" class="world">
+      <img class="room" src="assets/curiosity-shop.webp" alt="Magical curiosity shop filled with books, plants, treasures and furniture" draggable="false">
+      <div id="targets" class="targets"></div>
+    </div>
+  </div>
+  <header class="hud">
+    <a href="../../index.html" class="control art" aria-label="Return to Cabinet"><img src="assets/home.webp" alt="" draggable="false"></a>
+    <div class="counter" role="status" aria-live="polite" aria-atomic="true">
+      <img src="assets/eye-0.webp" alt="">
+      <span id="count" aria-label="0 of 12 eyes found">0/12</span>
+    </div>
+    <button id="settings" class="control art" type="button" aria-label="Settings"><img src="assets/settings.webp" alt="" draggable="false"></button>
+  </header>
+  <footer class="hud bottom">
+    <div class="zoom-controls">
+      <button class="control metal zoom" id="zoomOut" aria-label="Zoom out" type="button">−</button>
+      <button class="control metal zoom" id="zoomIn" aria-label="Zoom in" type="button">+</button>
+    </div>
+    <button id="hint" class="control art" aria-label="Show an eye's hiding place" type="button"><img src="assets/hint.webp" alt="" draggable="false"></button>
+  </footer>
+  <div class="completion" id="completion" hidden>
+    <div class="complete-panel" role="status">
+      <div class="celebration" aria-hidden="true">✦ <img src="assets/eye-2.webp" alt=""> ✦</div>
+      <div class="finished-count" aria-label="All 12 eyes found">12/12 <span aria-hidden="true">✓</span></div>
+      <button class="control metal next" id="next" aria-label="Next puzzle" type="button"><span aria-hidden="true">➜</span></button>
+    </div>
+  </div>
+</main>
+<dialog id="settingsDialog" aria-labelledby="settingsTitle">
+  <h2 id="settingsTitle">The Wandering Eyes</h2>
+  <p>Start over with the first puzzle and clear saved progress?</p>
+  <button id="reset" type="button">Start over</button>
+  <button id="close" class="secondary" type="button">Return to game</button>
+</dialog>
+</body>
+</html>
