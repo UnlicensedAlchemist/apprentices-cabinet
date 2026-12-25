@@ -4,7 +4,7 @@
 })(typeof globalThis!=='undefined'?globalThis:this,()=>{
   'use strict';
   const W=1672,H=941,VERSION=1,MAX_ROUND=1000000;
-  const START={x:836,y:500},START_RADIUS=41,MAX_RADIUS=170,MOVE_SPEED=190;
+  const START={x:836,y:500},START_RADIUS=41,MAX_RADIUS=170,MOVE_SPEED=260;
   // Visual sprite width/height, minimum hole radius and growth value.
   // The orchard decor is not part of this list; everything listed is edible.
   const ORCHARD={
@@ -103,13 +103,14 @@
     return s;
   }
   function next(state){return fresh((state.round+1)%MAX_ROUND,state.muted)}
-  function camera(vw,vh,x,y){
-    // Keep the player exactly centered in the playfield, independent of the
-    // separate thumb pad. A narrow shaded orchard extension is rendered at
-    // the world edges rather than letting the portal drift toward a thumb.
+  function camera(vw,vh,x,y,thumbHeight=0){
+    // Render the entire viewport, including beneath the invisible thumb
+    // area. Preserve the previous zoom and center of the unobscured area
+    // so the active portal never drifts into the player's thumb.
     vw=Math.max(1,vw);vh=Math.max(1,vh);
-    const scale=Math.max(vw/(W*.84),vh/(H*.89)),width=vw/scale,height=vh/scale;
-    return {scale,x:x-width/2,y:y-height/2,width,height};
+    const playableHeight=vh-clamp(thumbHeight,0,vh*.35);
+    const scale=Math.max(vw/(W*.84),playableHeight/(H*.89)),width=vw/scale,height=vh/scale;
+    return {scale,x:x-width/2,y:y-playableHeight/(2*scale),width,height};
   }
   function toWorld(view,x,y){return {x:view.x+x/view.scale,y:view.y+y/view.scale}}
   function steering(dx,dy,range=44){

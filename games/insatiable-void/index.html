@@ -5,9 +5,9 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#526a38">
 <title>The Insatiable Void</title>
-<link rel="stylesheet" href="style.css?v=3">
-<script src="game.js?v=3" defer></script>
-<script src="play.js?v=3" defer></script>
+<link rel="stylesheet" href="style.css?v=4">
+<script src="game.js?v=4" defer></script>
+<script src="play.js?v=4" defer></script>
 </head>
 <body>
 <main id="world-picker" class="world-picker" aria-label="Choose a world">
@@ -27,7 +27,7 @@
 </main>
 <main id="game" class="game" aria-label="The Insatiable Void" hidden>
   <section class="scene" id="scene" aria-label="Enchanted Orchard">
-    <canvas id="field" tabindex="0" aria-label="The magical void remains centered. Use the thumb control below or arrow keys to move. Eat smaller objects to grow."></canvas>
+    <canvas id="field" tabindex="0" aria-label="The magical void remains centered. Drag in the invisible touch area at the bottom, or use arrow keys to move. Eat smaller objects to grow."></canvas>
     <header class="hud">
       <a class="control art" href="index.html" aria-label="Choose another world"><img src="../bubble-brew/assets/home.webp" alt="" draggable="false"></a>
       <div class="progress" id="progress" role="progressbar" aria-label="Orchard collected" aria-valuemin="0" aria-valuemax="84" aria-valuenow="0">
@@ -45,13 +45,8 @@
         <button class="control metal next" id="next" aria-label="Next board" type="button">➜</button>
       </div>
     </div>
+    <div class="steering" id="steering" tabindex="0" role="group" aria-label="Invisible bottom steering area: touch and drag in any direction. Release to stop."></div>
   </section>
-  <div class="steering" id="steering" tabindex="0" role="group" aria-label="Steer the portal: touch and drag in any direction. Release to stop.">
-    <div class="thumbstick" id="thumbstick" aria-hidden="true">
-      <span class="direction up">▲</span><span class="direction right">▶</span><span class="direction down">▼</span><span class="direction left">◀</span>
-      <span class="knob" id="knob"></span>
-    </div>
-  </div>
   <span class="sr-only" id="status" aria-live="polite"></span>
 </main>
 <dialog id="settings" aria-labelledby="heading">
