@@ -47,7 +47,13 @@ function renderOrder(){
    const number=document.createElement('span');number.className='order-number';number.textContent=n+'×';
    const img=gemImage(g);img.className='order-gem';
    const tally=document.createElement('span');tally.className='order-tally';tally.setAttribute('aria-hidden','true');
-   for(let i=0;i<n;i++){const dot=document.createElement('i');if(i<(used[g]||0))dot.className='filled';tally.append(dot)}
+   const placed=used[g]||0;
+   for(let i=0;i<n;i++){
+     const dot=document.createElement('i');
+     if(placed>n&&i===n-1){dot.className='excess';dot.textContent='×'}
+     else if(i<placed){dot.className='checked';dot.textContent='✓'}
+     tally.append(dot);
+   }
    row.append(number,img,tally);root.append(row);
  }
 }

@@ -70,3 +70,31 @@ for(const w of [220,400,650]){
  }
 }
 console.log('PASS: uninterrupted front-facing pose, close-fit cropped settings, independent touch targets, non-overlapping placement and stable positions/sequence before and after completion at varied pose sizes.');
+
+// Tally indicators show a readable check for each placed requested jewel,
+// return to empty on removal, and flag excess without falsely completing the order.
+for(const key of Object.keys(ids))delete ids[key];
+data.set(api.KEY,JSON.stringify(api.init(6,true)));load();
+const marks=()=>Array.from($('order').children,r=>Array.from(r.children[2].children,d=>d.textContent||''));
+assert.deepEqual(marks(),[['',''],['']]);
+tap('diamond');assert.deepEqual(marks(),[['✓',''],['']]);
+tap('diamond');assert.deepEqual(marks(),[['✓','✓'],['']]);assert.equal($('next').hidden,true);
+tap('diamond');assert.deepEqual(marks(),[['✓','×'],['']]);assert.equal($('next').hidden,true);assert.match($('order').children[0].className,/excess/);
+$('slots').children[2].onclick();assert.deepEqual(marks(),[['✓','✓'],['']]);
+$('slots').children[1].onclick();assert.deepEqual(marks(),[['✓',''],['']]);
+tap('diamond');tap('ruby');assert.deepEqual(marks(),[['✓','✓'],['✓']]);assert.equal($('next').hidden,false);
+$('next').onclick();assert.deepEqual(marks(),[[''],['','']]);
+console.log('PASS: requested gem checkmarks track partial/exact counts, excess warning, removal, and next-customer reset.');
+
+// The tray's image and its six tappable sprite compartments share percentage coordinates.
+const css=fs.readFileSync(path.join(__dirname,'../index.html'),'utf8');
+const centers=[...css.matchAll(/\.gem-button:nth-child\((\d)\)\{left:([\d.]+)%\}/g)].map(m=>Number(m[2])/100);
+assert.equal(centers.length,6);
+const bounds=[[.044,.175],[.20,.329],[.354,.479],[.508,.632],[.661,.787],[.820,.960]];
+for(let i=0;i<6;i++){
+ // 84% of the 14%-wide button; 88% of the 64%-high button.
+ const halfWidth=.14*.84/2,halfHeight=.64*.88/2;
+ assert(centers[i]-halfWidth>=bounds[i][0]&&centers[i]+halfWidth<=bounds[i][1]);
+ assert(.17+.64/2-halfHeight>=.17&&.17+.64/2+halfHeight<=.81);
+}
+console.log('PASS: all six gem bounding boxes lie within the painted compartments.');
