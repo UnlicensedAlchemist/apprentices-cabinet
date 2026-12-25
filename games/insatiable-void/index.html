@@ -5,9 +5,9 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#526a38">
 <title>The Insatiable Void</title>
-<link rel="stylesheet" href="style.css?v=4">
-<script src="game.js?v=4" defer></script>
-<script src="play.js?v=4" defer></script>
+<link rel="stylesheet" href="style.css?v=5">
+<script src="game.js?v=5" defer></script>
+<script src="play.js?v=5" defer></script>
 </head>
 <body>
 <main id="world-picker" class="world-picker" aria-label="Choose a world">
@@ -30,10 +30,15 @@
     <canvas id="field" tabindex="0" aria-label="The magical void remains centered. Drag in the invisible touch area at the bottom, or use arrow keys to move. Eat smaller objects to grow."></canvas>
     <header class="hud">
       <a class="control art" href="index.html" aria-label="Choose another world"><img src="../bubble-brew/assets/home.webp" alt="" draggable="false"></a>
-      <div class="progress" id="progress" role="progressbar" aria-label="Orchard collected" aria-valuemin="0" aria-valuemax="84" aria-valuenow="0">
+      <div class="meters"><div class="progress" id="progress" role="progressbar" aria-label="Orchard collected" aria-valuemin="0" aria-valuemax="343" aria-valuenow="0">
         <div class="fruit-icons" aria-hidden="true"><img id="icon-0" alt=""><img id="icon-1" alt=""><img id="icon-2" alt=""></div>
         <div class="track"><span id="fill"></span></div>
       </div>
+      <div class="growth" id="growth" role="progressbar" aria-label="Progress to next hole size" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+        <img class="little-hole" src="assets/portal.webp" alt="" aria-hidden="true">
+        <div class="growth-track"><span id="growth-fill"></span></div>
+        <div class="growth-goal" aria-hidden="true"><img src="assets/portal.webp" alt=""><span id="growth-level">2</span></div>
+      </div></div>
       <button class="control art" id="gear" type="button" aria-label="Settings"><img src="../bubble-brew/assets/gear.webp" alt="" draggable="false"></button>
     </header>
     <div id="loading" class="loading" role="status" aria-label="Loading the orchard"><span aria-hidden="true">✦</span></div>
