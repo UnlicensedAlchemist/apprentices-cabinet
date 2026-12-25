@@ -31,13 +31,14 @@
   ].map(t=>({...t,asset:'assets/toy-'+t.id+'.webp',bubbles:t.bubbles.map(([x,y,d,color],id)=>({id,x,y,d,color}))}));
   const byId=id=>TOYS.find(t=>t.id===id);
   function fresh(){
-    return {selected:TOYS[0].id,muted:false,toys:Object.fromEntries(TOYS.map(t=>[t.id,{flipped:false,popped:t.bubbles.map(()=>false)}]))};
+    return {selected:TOYS[0].id,muted:false,musicMuted:false,toys:Object.fromEntries(TOYS.map(t=>[t.id,{flipped:false,popped:t.bubbles.map(()=>false)}]))};
   }
   function restore(input){
     let raw;try{raw=typeof input==='string'?JSON.parse(input):input}catch{}
     const out=fresh();if(!raw||typeof raw!=='object')return out;
     if(byId(raw.selected))out.selected=raw.selected;
     out.muted=raw.muted===true;
+    out.musicMuted=typeof raw.musicMuted==='boolean'?raw.musicMuted:out.muted;
     for(const t of TOYS){
       const old=raw.toys?.[t.id];
       if(!old||!Array.isArray(old.popped)||old.popped.length!==t.bubbles.length)continue;
@@ -50,13 +51,14 @@
     if(!t||!Number.isInteger(id)||id<0||id>=t.bubbles.length||s.popped[id])return false;
     s.popped[id]=true;return true;
   }
+  function isComplete(state){return state.toys[state.selected].popped.every(Boolean);}
   function flip(state){
     const s=state.toys[state.selected];s.flipped=!s.flipped;s.popped=s.popped.map(p=>!p);
     return s;
   }
   function select(state,id){if(!byId(id))return false;state.selected=id;return true;}
   function reset(state){
-    const clean=fresh();clean.muted=state.muted;return clean;
+    const clean=fresh();clean.muted=state.muted;clean.musicMuted=state.musicMuted;return clean;
   }
   // Interpolation catches bubbles crossed between pointer events, including a
   // brisk swipe. Sort on projection so sound/visual feedback follows the finger.
@@ -70,5 +72,5 @@
     }
     return hits.sort((a,b)=>a.t-b.t||a.d-b.d).map(h=>h.id);
   }
-  return {KEY,TOYS,byId,fresh,restore,pop,flip,select,reset,swipeHits};
+  return {KEY,TOYS,byId,fresh,restore,pop,isComplete,flip,select,reset,swipeHits};
 });

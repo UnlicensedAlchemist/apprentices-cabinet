@@ -32,19 +32,23 @@
       <button class="control metal zoom" id="zoomOut" aria-label="Zoom out" type="button">−</button>
       <button class="control metal zoom" id="zoomIn" aria-label="Zoom in" type="button">+</button>
     </div>
+    <div class="difficulty" role="group" aria-label="Difficulty">
+      <button type="button" id="normalMode" class="mode" aria-pressed="true" aria-label="Normal: 12 eyes" title="Normal"><img src="assets/eye-0.webp" alt=""></button>
+      <button type="button" id="hardMode" class="mode hard" aria-pressed="false" aria-label="Hard: 24 smaller eyes" title="Hard"><img src="assets/eye-0.webp" alt=""><img src="assets/eye-2.webp" alt=""><img src="assets/eye-4.webp" alt=""></button>
+    </div>
     <button id="hint" class="control art" aria-label="Show an eye's hiding place" type="button"><img src="assets/hint.webp" alt="" draggable="false"></button>
   </footer>
   <div class="completion" id="completion" hidden>
     <div class="complete-panel" role="status">
       <div class="celebration" aria-hidden="true">✦ <img src="assets/eye-2.webp" alt=""> ✦</div>
-      <div class="finished-count" aria-label="All 12 eyes found">12/12 <span aria-hidden="true">✓</span></div>
+      <div class="finished-count" aria-label="All 12 eyes found"><span id="finishedCount">12/12</span> <span aria-hidden="true">✓</span></div>
       <button class="control metal next" id="next" aria-label="Next puzzle" type="button"><span aria-hidden="true">➜</span></button>
     </div>
   </div>
 </main>
 <dialog id="settingsDialog" aria-labelledby="settingsTitle">
   <h2 id="settingsTitle">The Wandering Eyes</h2>
-  <p>Start over with the first puzzle and clear saved progress?</p>
+  <p>Start over with the first puzzle in both difficulty modes and clear saved progress?</p>
   <button id="reset" type="button">Start over</button>
   <button id="close" class="secondary" type="button">Return to game</button>
 </dialog>

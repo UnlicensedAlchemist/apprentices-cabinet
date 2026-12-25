@@ -2,13 +2,15 @@
 const G=window.WanderingEyes;
 const $=id=>document.getElementById(id);
 const viewport=$('viewport'),world=$('world'),targets=$('targets'),counter=$('count');
-let state;try{state=G.restore(localStorage.getItem(G.KEY))}catch{state=G.restore(null)}
+let progress;try{progress=G.restoreProgress(localStorage.getItem(G.KEY))}catch{progress=G.restoreProgress(null)}
+let state=progress[progress.mode];
+const count=()=>G.countFor(progress.mode);
 let eyes=[],view=null,previousSize=null,highlight=null;
 let pointers=new Map(),gesture=null;
 const roomImage=$('roomImage');
 let sceneReady=false,loadSequence=0,loadedScene=null,preloadImage=null;
 const getSize=()=>({w:Math.max(1,viewport.clientWidth),h:Math.max(1,viewport.clientHeight)});
-function persist(){try{localStorage.setItem(G.KEY,JSON.stringify(state))}catch{}}
+function persist(){progress[progress.mode]=state;try{localStorage.setItem(G.KEY,JSON.stringify(progress))}catch{}}
 function renderView(){
   world.style.transform='translate('+view.x+'px,'+view.y+'px) scale('+view.scale+')';
   const {w,h}=getSize();
@@ -31,13 +33,17 @@ function resize(){
 }
 function renderStatus(){
   const n=state.found.length;
-  counter.textContent=n+'/'+G.COUNT;
-  counter.setAttribute('aria-label',n+' of '+G.COUNT+' eyes found');
-  $('completion').hidden=!sceneReady||n!==G.COUNT;
-  $('hint').hidden=!sceneReady||n===G.COUNT;
+  counter.textContent=n+'/'+count();
+  counter.setAttribute('aria-label',n+' of '+count()+' eyes found');
+  $('finishedCount').textContent=count()+'/'+count();
+  $('finishedCount').parentElement.setAttribute('aria-label','All '+count()+' eyes found');
+  $('normalMode').setAttribute('aria-pressed',String(progress.mode==='normal'));
+  $('hardMode').setAttribute('aria-pressed',String(progress.mode==='hard'));
+  $('completion').hidden=!sceneReady||n!==count();
+  $('hint').hidden=!sceneReady||n===count();
 }
 function placeEyes(){
-  highlight=null;targets.replaceChildren();eyes=G.layout(state.round);
+  highlight=null;targets.replaceChildren();eyes=G.layout(state.round,progress.mode);
   for(const eye of eyes){
     if(state.found.includes(eye.id))continue;
     const b=document.createElement('button');b.type='button';b.className='target';b.dataset.eye=eye.id;
@@ -53,7 +59,7 @@ function placeEyes(){
 }
 function take(id){
   if(!sceneReady)return;
-  const next=G.collect(state,id);if(next===state)return;state=next;persist();
+  const next=G.collect(state,id,progress.mode);if(next===state)return;state=next;persist();
   const item=targets.querySelector('[data-eye="'+id+'"]');
   if(item){item.classList.remove('hint');item.classList.add('found');item.disabled=true;item.tabIndex=-1;
     setTimeout(()=>item.remove(),300);}
@@ -149,12 +155,18 @@ $('hint').onclick=()=>{
   const {w,h}=getSize();view=G.focusSpot(view,next,w,h);renderView();highlight=next.id;
   targets.querySelector('[data-eye="'+next.id+'"]')?.classList.add('hint');
 };
-$('next').onclick=()=>{if(sceneReady&&state.found.length===G.COUNT)start(G.nextRound(state.round))};
+$('next').onclick=()=>{if(sceneReady&&state.found.length===count())start(G.nextRound(state.round))};
+function selectMode(mode){
+  if(mode===progress.mode)return;
+  persist();progress.mode=mode;state=progress[mode];persist();resetView();showScene();
+}
+$('normalMode').onclick=()=>selectMode('normal');
+$('hardMode').onclick=()=>selectMode('hard');
 $('sceneRetry').onclick=()=>showScene();
 $('settings').onclick=()=>$('settingsDialog').showModal();
 $('close').onclick=()=>$('settingsDialog').close();
-$('reset').onclick=()=>{$('settingsDialog').close();start(0)};
+$('reset').onclick=()=>{$('settingsDialog').close();progress=G.restoreProgress(null);start(0)};
 window.addEventListener('resize',resize);
-window.addEventListener('pageshow',e=>{if(!e.persisted)return;try{state=G.restore(localStorage.getItem(G.KEY))}catch{};persist();resetView();showScene()});
+window.addEventListener('pageshow',e=>{if(!e.persisted)return;try{progress=G.restoreProgress(localStorage.getItem(G.KEY));state=progress[progress.mode]}catch{};persist();resetView();showScene()});
 new ResizeObserver(resize).observe(viewport);
 persist();resetView();showScene();

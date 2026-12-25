@@ -5,7 +5,7 @@
   else root.WanderingEyes=api;
 })(typeof globalThis!=='undefined'?globalThis:this,()=>{
   'use strict';
-  const WIDTH=1672,HEIGHT=941,COUNT=12,KEY='wanderingEyesV1';
+  const WIDTH=1672,HEIGHT=941,COUNT=12,HARD_COUNT=24,KEY='wanderingEyesV1';
   // Authored locations are on shelves, furniture, amongst plants or on the floor.
   // x/y are visual centers in the original, unscaled room artwork.
   const SPOTS=[
@@ -87,9 +87,25 @@
   }
   function validRound(round){return Number.isSafeInteger(round)&&round>=0&&round<MAX_ROUNDS?round:0;}
   function sceneFor(round=0){return SCENES[validRound(round)%SCENES.length];}
-  function layout(round=0){
+  function countFor(mode){return mode==='hard'?HARD_COUNT:COUNT;}
+  function layout(round=0,mode='normal'){
     round=validRound(round);
     const scene=sceneFor(round),visit=Math.floor(round/SCENES.length);
+    if(mode==='hard'){
+      // Rotate the original, hand-authored hiding positions; maintain a
+      // comfortable minimum separation despite the smaller visible eyes.
+      const rng=random(round+91337),ordered=scene.spots.slice();
+      for(let i=ordered.length-1;i>0;i--){
+        const j=Math.floor(rng()*(i+1));[ordered[i],ordered[j]]=[ordered[j],ordered[i]];
+      }
+      const chosen=[];
+      for(const spot of ordered){
+        if(chosen.every(other=>Math.hypot(spot.x-other.x,spot.y-other.y)>=48))chosen.push(spot);
+        if(chosen.length===HARD_COUNT)break;
+      }
+      if(chosen.length<HARD_COUNT)return layout(round%SCENES.length,'hard');
+      return chosen.map(spot=>({...spot,size:Math.round(spot.size*.68),color:Math.floor(rng()*6)}));
+    }
     const start=(visit%3)*COUNT;
     // Shop colors and hiding group match the original save exactly on migration.
     if(scene===SCENES[0]&&visit===0){
@@ -99,18 +115,25 @@
     const rng=random(scene===SCENES[0]?visit:round+101);
     return scene.spots.slice(start,start+COUNT).map(spot=>({...spot,color:Math.floor(rng()*6)}));
   }
-  function restore(value){
+  function restore(value,mode='normal'){
     let obj;
     try{obj=typeof value==='string'?JSON.parse(value):value;}catch{}
     // Version 1 was shop-only. Convert its round to the matching shop visit,
     // preserving the exact eye locations, iris colors and collected targets.
     const oldRound=Number.isSafeInteger(obj?.round)&&obj.round>=0?obj.round:0;
     const round=validRound(obj?.version===VERSION?oldRound:oldRound<1000000?oldRound*SCENES.length:0);
-    const valid=new Set(layout(round).map(e=>e.id));
+    const valid=new Set(layout(round,mode).map(e=>e.id));
     return {version:VERSION,round,found:[...new Set(Array.isArray(obj?.found)?obj.found.filter(id=>valid.has(id)):[])]};
   }
-  function collect(state,id){
-    if(!layout(state.round).some(e=>e.id===id)||state.found.includes(id))return state;
+  // The Cabinet still resets the original storage key. Store both modes there
+  // and migrate the old single-mode save without touching normal progress.
+  function restoreProgress(value){
+    let obj;try{obj=typeof value==='string'?JSON.parse(value):value}catch{}
+    if(obj?.progressVersion===1)return {progressVersion:1,mode:obj.mode==='hard'?'hard':'normal',normal:restore(obj.normal),hard:restore(obj.hard,'hard')};
+    return {progressVersion:1,mode:'normal',normal:restore(obj),hard:startState()};
+  }
+  function collect(state,id,mode='normal'){
+    if(!layout(state.round,mode).some(e=>e.id===id)||state.found.includes(id))return state;
     return {version:VERSION,round:state.round,found:[...state.found,id]};
   }
   function nextRound(round){return (validRound(round)+1)%MAX_ROUNDS;}
@@ -145,5 +168,5 @@
     }
     return best;
   }
-  return {WIDTH,HEIGHT,COUNT,KEY,SPOTS,SCENES,VERSION,MAX_ROUNDS,sceneFor,layout,restore,collect,nextRound,startState,fit,clampView,initialView,zoomAt,focusSpot,nearest};
+  return {WIDTH,HEIGHT,COUNT,HARD_COUNT,countFor,KEY,SPOTS,SCENES,VERSION,MAX_ROUNDS,sceneFor,layout,restore,restoreProgress,collect,nextRound,startState,fit,clampView,initialView,zoomAt,focusSpot,nearest};
 });
