@@ -39,9 +39,24 @@ function renderOrder(){
    row.append(number,img,tally);root.append(row);
  }
 }
-function chainPoint(t,front){
- // Curve stays on the illustrated back during crafting, and across the chest for the reveal.
- return front ? [.16+.57*t,.435+.105*4*t*(1-t)] : [.15+.53*t,.41-.055*t+.135*4*t*(1-t)];
+function chainPoint(t,front,far=false){
+ // The unfinished necklace lies in a relaxed loop on the cat's back.
+ // On the front, the ends tuck into the ruff and the same settings follow the chest.
+ const bow=4*t*(1-t);
+ return front?[.17+.52*t,.36+.012*t+.105*bow]:
+   [.18+.43*t,.455+.025*t+(far?-.082:.105)*bow];
+}
+function drawStrand(ctx,points,w,far=false){
+ ctx.lineCap='round';ctx.lineJoin='round';
+ ctx.beginPath();points.forEach((p,i)=>i?ctx.lineTo(...p):ctx.moveTo(...p));
+ ctx.lineWidth=Math.max(1.5,w*.008);ctx.strokeStyle='#60401e';ctx.stroke();
+ ctx.lineWidth=Math.max(.85,w*.0045);ctx.strokeStyle=far?'#b68a4b':'#d7a65a';ctx.stroke();
+ // Overlapping oval links have a dark rim and a fine warm highlight.
+ for(let i=1;i<points.length-1;i++){
+   const [x,y]=points[i],a=Math.atan2(points[i+1][1]-points[i-1][1],points[i+1][0]-points[i-1][0]);
+   ctx.beginPath();ctx.ellipse(x,y,Math.max(.9,w*(far?.008:.009)),Math.max(.55,w*(far?.003:.0037)),a+(i%2?.22:-.22),0,Math.PI*2);
+   ctx.lineWidth=Math.max(.65,w*.0028);ctx.strokeStyle=far?'#c99b58':i%2?'#f6d58d':'#bd8538';ctx.stroke();
+ }
 }
 function renderChain(){
  const canvas=$('chain'),rect=$('pose').getBoundingClientRect();
@@ -49,26 +64,24 @@ function renderChain(){
  const ratio=Math.min(2,window.devicePixelRatio||1);
  canvas.width=Math.ceil(rect.width*ratio);canvas.height=Math.ceil(rect.height*ratio);
  const ctx=canvas.getContext('2d');ctx.scale(ratio,ratio);
- const w=rect.width,h=rect.height,front=completed,points=[];
- for(let i=0;i<=32;i++){const [x,y]=chainPoint(i/32,front);points.push([x*w,y*h])}
- // Tiny interlocking gold links, not baked gems: one chain serves every order.
- ctx.lineCap='round';ctx.lineJoin='round';
- ctx.beginPath();points.forEach((p,i)=>i?ctx.lineTo(...p):ctx.moveTo(...p));
- ctx.lineWidth=Math.max(2,w*.016);ctx.strokeStyle='#81501e';ctx.stroke();
- ctx.lineWidth=Math.max(1,w*.009);ctx.strokeStyle='#d39638';ctx.stroke();
- for(let i=1;i<points.length-1;i++){
-   const [x,y]=points[i],a=Math.atan2(points[i+1][1]-points[i-1][1],points[i+1][0]-points[i-1][0]);
-   ctx.beginPath();ctx.ellipse(x,y,Math.max(1.5,w*.014),Math.max(1,w*.006),a+(i%2?.26:-.26),0,Math.PI*2);
-   ctx.lineWidth=Math.max(1,w*.004);ctx.strokeStyle=i%2?'#ffe6a0':'#cf8a2c';ctx.stroke();
- }
- const n=state.slots.length, gemSize=Math.min(w*.13,w*.50/Math.max(2,n));
- const start=n===1?.5:.09,end=n===1?.5:.91;
+ const w=rect.width,h=rect.height,front=completed;
+ const strand=far=>Array.from({length:29},(_,i)=>{const [x,y]=chainPoint(i/28,front,far);return [x*w,y*h]});
+ if(!front)drawStrand(ctx,strand(true),w,true);
+ drawStrand(ctx,strand(false),w);
+ const n=state.slots.length,span=front?.52:.43;
+ const start=n===1?.5:.12,end=n===1?.5:.88;
+ const gemSize=Math.min(w*.079,w*span*.80/Math.max(2,n));
+ // The measured paint size is distinct from the touch target. Keep neighboring hit areas separate.
+ const neighborSpacing=n===1?w*.19:w*span*(end-start)/(n-1)*.98;
+ const hitSize=Math.max(gemSize,Math.min(Math.max(44,gemSize*1.28),neighborSpacing));
  [...$('slots').children].forEach((el,i)=>{
    const t=n===1?.5:start+(end-start)*i/(n-1);
-   const [x,y]=chainPoint(t,front);
-   const yy=y*h+gemSize*.47;
-   el.style.left=x*100+'%';el.style.top=yy/h*100+'%';el.style.setProperty('--gem-size',gemSize+'px');
-   ctx.beginPath();ctx.moveTo(x*w,y*h);ctx.lineTo(x*w,yy-gemSize*.32);ctx.lineWidth=Math.max(2,w*.009);ctx.strokeStyle='#d7a14e';ctx.stroke();
+   const [x,y]=chainPoint(t,front),yy=y*h+gemSize*.58;
+   el.style.left=x*100+'%';el.style.top=yy/h*100+'%';
+   el.style.setProperty('--gem-size',gemSize+'px');el.style.setProperty('--slot-hit',hitSize+'px');
+   // Small gold bail joins the pronged basket to a chain link.
+   ctx.beginPath();ctx.ellipse(x*w,y*h+gemSize*.045,Math.max(.9,gemSize*.075),Math.max(1.3,gemSize*.10),0,0,Math.PI*2);
+   ctx.lineWidth=Math.max(.8,w*.0025);ctx.strokeStyle='#f3d18a';ctx.stroke();
  });
 }
 function render({reward=false}={}){
@@ -84,7 +97,11 @@ function render({reward=false}={}){
    const b=document.createElement('button');b.type='button';b.className='setting'+(g?'':' empty');
    if(g&&(used[g]||0)>(order[g]||0))b.classList.add('attention');
    b.disabled=completed;b.setAttribute('aria-label',g?'Remove '+g:'Empty necklace setting '+(i+1));
-   b.dataset.slot=i;if(g)b.append(gemImage(g));
+   b.dataset.slot=i;
+   const mount=document.createElement('span');mount.className='mount';mount.setAttribute('aria-hidden','true');
+   if(g)mount.append(gemImage(g));
+   for(let p=0;p<4;p++){const prong=document.createElement('i');prong.className='prong';mount.append(prong)}
+   b.append(mount);
    b.onclick=()=>{if(remove(state,i)){persist();render();sayStatus('Jewel returned to the tray.')}};
    root.append(b);
  }

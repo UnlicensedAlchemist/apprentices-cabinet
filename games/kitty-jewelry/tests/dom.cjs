@@ -25,3 +25,36 @@ const b=$('tray').children.find(x=>x.dataset.gem==='diamond');b.emit('pointerdow
 $('next').onclick();assert.equal(saved().index,1);assert.equal($('next').hidden,true);assert.match($('cat').src,/cat-side/);
 $('gear').onclick();assert.equal($('settings').open,true);$('sound').onclick();assert.equal(saved().muted,true);$('reset').onclick();assert.equal($('confirmation').hidden,false);$('cancel').onclick();assert.equal($('confirmation').hidden,true);assert.equal(saved().index,1);$('reset').onclick();$('confirm').onclick();assert.equal(saved().index,0);assert.equal(saved().muted,true);assert.equal(data.get('unrelated'),'preserve');assert.equal($('settings').open,false);
 console.log('PASS: pointer tap, drag, corrections, reveal, thank-you playback invocation, next customer, settings, reset and isolation (mock DOM).');
+
+// Exercise the visual layout from one through six gems at small and large pose sizes.
+// The mock checks geometry and mount markup, not browser rendering or physical touch.
+for(const w of [220,400,650]){
+ for(const index of [0,2,4,9,12,18]){
+   const order=api.orderFor(index),initial=api.init(index,true);
+   const arranged=Object.entries(order).flatMap(([g,n])=>Array(n).fill(g)).reverse();
+   for(const front of [false,true]){
+     const h=w*(front?390/335:374/440);
+     for(const key of Object.keys(ids))delete ids[key];
+     const s=api.init(index,true);
+     if(front)s.slots=arranged.slice();
+     data.set(api.KEY,JSON.stringify(s));
+     $('pose').getBoundingClientRect=()=>({left:0,top:0,right:w,bottom:h,width:w,height:h});
+     load();
+     const settings=$('slots').children;
+     assert.equal(settings.length,initial.slots.length);
+     let prev=null;
+     for(let i=0;i<settings.length;i++){
+       const b=settings[i],mount=b.children[0],paint=parseFloat(b.style['--gem-size']),hit=parseFloat(b.style['--slot-hit']);
+       const x=parseFloat(b.style.left)/100*w,y=parseFloat(b.style.top)/100*h;
+       assert.equal(mount.className,'mount');
+       assert.equal(mount.children.filter(c=>c.className==='prong').length,4);
+       assert(paint<=w*.079+1e-6&&hit>=paint);
+       assert(x>0&&x<w&&y>0&&y<h);
+       if(prev)assert(x-prev.x>=paint-1e-6&&x-prev.x>=hit-1e-6);
+       if(front)assert.equal(mount.children[0].src,'assets/'+arranged[i]+'.webp');
+       prev={x,y};
+     }
+   }
+ }
+}
+console.log('PASS: pronged mounts, compact visual settings, independent touch targets, non-overlapping placement and matching gem order across back/reveal at varied pose sizes.');
