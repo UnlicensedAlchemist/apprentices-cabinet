@@ -13,9 +13,11 @@
 <main class="game" aria-label="The Wandering Eyes">
   <div id="viewport" class="viewport" aria-label="Search the magical room; drag to explore, pinch to zoom">
     <div id="world" class="world">
-      <img class="room" src="assets/curiosity-shop.webp" alt="Magical curiosity shop filled with books, plants, treasures and furniture" draggable="false">
+      <img id="roomImage" class="room" alt="" draggable="false">
       <div id="targets" class="targets"></div>
     </div>
+    <div id="sceneLoading" class="scene-loading" role="status" aria-label="Loading scene"><span aria-hidden="true"></span></div>
+    <button id="sceneRetry" type="button" class="scene-retry control metal" aria-label="Retry loading scene" hidden>↻</button>
   </div>
   <header class="hud">
     <a href="../../index.html" class="control art" aria-label="Return to Cabinet"><img src="assets/home.webp" alt="" draggable="false"></a>
