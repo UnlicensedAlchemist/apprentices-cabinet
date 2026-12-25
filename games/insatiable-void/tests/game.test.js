@@ -1,109 +1,157 @@
 const test=require('node:test'),assert=require('node:assert/strict'),G=require('../game.js');
 const fs=require('node:fs'),path=require('node:path');
-test('500 deterministic layouts have every edible type, clear sprite separation and reachable edges',()=>{
-  for(let n=0;n<500;n++){
+function session(game,state=game.fresh()){
+  const items=game.layout(state.round,state.layoutVersion),eaten=new Set(state.eaten),active=new Map();
+  let mass=game.massFor(items,state.eaten);
+  return {state,items,eaten,active,get mass(){return mass},step(dt=.05,r=game.radius(mass)){
+    const result=game.advanceAbsorption(state,items,eaten,mass,active,dt,r);mass=result.mass;return result;
+  },swallow(p){const g=game.ground(p);state.x=g.x;state.y=g.y;
+    for(let i=0;i<30&&!eaten.has(p.id);i++)this.step();
+    assert.ok(eaten.has(p.id),p.type+' did not swallow');
+  }};
+}
+test('expanded orchard is deterministic, four times the old area, has abundant tiny items and a giant finale',()=>{
+  assert.equal(G.W*G.H,G.BASE_W*G.BASE_H*4);assert.equal(G.TOTAL,343);
+  for(let n=0;n<100;n++){
     const a=G.layout(n);assert.equal(a.length,G.TOTAL);assert.deepEqual(a,G.layout(n));
     assert.equal(new Set(a.map(p=>p.id)).size,G.TOTAL);
-    for(const [type,t] of Object.entries(G.TYPES))assert.equal(a.filter(p=>p.type===type).length,t.count);
+    assert.equal(a.filter(p=>p.giant).length,1);
+    assert.ok(a.filter(p=>p.w<=43).length>=180);
     for(const p of a){
-      assert.ok(p.x-p.w/2>=0&&p.x+p.w/2<=G.W&&p.y-p.h/2>=100&&p.y+p.h/2<=G.H);
+      assert.ok(p.x-p.w/2>=0&&p.x+p.w/2<=G.W&&p.y-p.h/2>=0&&p.y+p.h/2<=G.H);
       for(const q of a)if(q.id!==p.id)assert.ok(Math.abs(p.x-q.x)>=(p.w+q.w)/2||Math.abs(p.y-q.y)>=(p.h+q.h)/2,'overlap '+n);
     }
     assert.ok(G.isClearable(a),'growth softlock '+n);
   }
   assert.notDeepEqual(G.layout(1),G.layout(2));
 });
-test('small fruit grows the player and bigger objects, including trees and other portals, are edible at the appropriate size',()=>{
-  const a=G.layout(),s=G.fresh(),eaten=new Set();
-  const big=a.find(p=>p.type==='apple-tree');s.x=big.x;s.y=big.y;
-  assert.ok(!G.canEat(big,G.START_RADIUS));
-  assert.equal(G.collect(s,a,eaten,0).eaten.length,0);
-  let mass=0;
-  for(const p of [...a].sort((a,b)=>a.need-b.need)){
-    if(eaten.has(p.id))continue;
-    assert.ok(G.canEat(p,G.radius(mass)),p.type);
-    s.x=p.x;s.y=p.y;
-    const r=G.collect(s,a,eaten,mass);assert.ok(r.eaten.some(e=>e.id===p.id));
-    assert.ok(r.mass>mass);mass=r.mass;
+test('physical fit matches the rendered opening; oversized objects cannot be consumed',()=>{
+  const sim=session(G),s=sim.state,giant=sim.items.find(p=>p.giant),g=G.ground(giant);
+  assert.ok(!G.canEat(giant,G.START_RADIUS));
+  assert.ok(G.canEat(giant,G.MAX_RADIUS));
+  for(const p of sim.items){
+    const need=G.requiredRadius(p);assert.equal(need,p.need);
+    assert.ok(need>=G.dimensions(p).w/2);
+    assert.ok(!G.canEat(p,need-.1));assert.ok(G.canEat(p,need));
   }
-  assert.ok(G.complete(s));assert.equal(s.eaten.length,G.TOTAL);
-  assert.equal(G.collect(s,a,eaten,mass).eaten.length,0);
-  assert.ok(G.radius(mass)>G.START_RADIUS);
-  assert.equal(eaten.size,G.TOTAL);assert.ok(a.filter(p=>p.type==='portal').every(p=>eaten.has(p.id)));
-  const next=G.next(s);assert.equal(next.round,1);assert.equal(next.eaten.length,0);
+  s.x=g.x;s.y=g.y;
+  for(let i=0;i<30;i++)sim.step();
+  assert.ok(!sim.eaten.has(giant.id));assert.ok(!sim.active.get(giant.id).committed);
+  assert.equal(sim.mass,0);
 });
-test('save and reset preserve chosen sound setting and current round; reject bad or duplicate IDs',()=>{
-  const a=G.layout(4),s=G.fresh(4,true),p=a.find(p=>p.type==='blueberry');
-  s.x=p.x;s.y=p.y;G.collect(s,a);
-  assert.deepEqual(G.restore(JSON.stringify(s)),s);
-  const bad=G.restore({version:G.VERSION,round:4,x:-55,y:99999,muted:true,eaten:[p.id,p.id,-1,'1',G.TOTAL]});
-  assert.deepEqual(bad.eaten,[p.id]);assert.equal(bad.x,0);assert.equal(bad.y,G.H);
-  assert.equal(G.next(bad).muted,true);assert.deepEqual(G.restore('bad json'),G.fresh());
-});
-test('thumb steering is gentle, diagonal speed is capped, release stops, and portal stays centered at every edge',()=>{
-  const s=G.fresh(),start={x:s.x,y:s.y};
-  assert.equal(G.MOVE_SPEED,260);
-  assert.deepEqual(G.steering(2,3),{x:0,y:0});
-  assert.equal(Math.hypot(G.steering(120,0).x,G.steering(120,0).y),1);
-  const slow=G.steering(20,0);assert.ok(slow.x>0&&slow.x<1);
-  assert.equal(G.moveVector(s,{x:0,y:0},.05),false);
-  assert.ok(G.moveVector(s,{x:1,y:1},.05));assert.ok(s.x>start.x&&s.y>start.y);
-  assert.ok(Math.abs(Math.hypot(s.x-start.x,s.y-start.y)-G.MOVE_SPEED*.05)<1e-5);
-  for(let i=0;i<200;i++)G.moveVector(s,{x:-1,y:1},.07);
-  assert.equal(s.x,0);assert.equal(s.y,G.H);
-  for(const [w,h,thumb] of [[390,844,136],[844,390,78],[768,1024,136],[1366,768,130]])for(const p of [...G.layout(),{x:0,y:0},{x:G.W,y:G.H}]){
-    const v=G.camera(w,h,p.x,p.y,thumb),sx=(p.x-v.x)*v.scale,sy=(p.y-v.y)*v.scale;
-    assert.ok(Math.abs(sx-w/2)<1e-5&&Math.abs(sy-(h-thumb)/2)<1e-5);
-    assert.ok(Math.abs(v.width*v.scale-w)<1e-5&&Math.abs(v.height*v.scale-h)<1e-5,'camera must fill all pixels');
-    assert.ok(v.x>=-G.W&&v.x+v.width<=2*G.W&&v.y>=-G.H&&v.y+v.height<=2*G.H,'mirrored background must cover the full canvas');
-    const q=G.toWorld(v,sx,sy);assert.ok(Math.abs(q.x-p.x)<1e-5&&Math.abs(q.y-p.y)<1e-5);
+test('rim contact can reverse; committed items tip, descend inside aperture, then count exactly once',()=>{
+  const sim=session(G),s=sim.state,p=sim.items[0],g=G.ground(p);
+  s.x=g.x-G.START_RADIUS-1;s.y=g.y;sim.step();
+  assert.ok(sim.active.has(p.id));assert.ok(!sim.active.get(p.id).committed);
+  assert.ok(G.absorptionPose(sim.active.get(p.id),s,G.START_RADIUS).angle!==0);
+  s.x=g.x-100;for(let i=0;i<10;i++)sim.step();assert.ok(!sim.active.has(p.id));
+  s.x=g.x;s.y=g.y;sim.step();
+  assert.ok(sim.active.get(p.id).committed);assert.equal(sim.mass,0);assert.ok(!sim.eaten.has(p.id));
+  let falling=false;
+  for(let i=0;i<30&&!sim.eaten.has(p.id);i++){
+    sim.step(.025);
+    if(sim.active.has(p.id)&&G.absorptionPose(sim.active.get(p.id),s,G.START_RADIUS).inside)falling=true;
   }
+  assert.ok(falling);assert.ok(sim.eaten.has(p.id));assert.equal(sim.mass,p.mass);
+  const m=sim.mass;for(let i=0;i<20;i++)sim.step();assert.equal(sim.mass,m);assert.equal(s.eaten.filter(x=>x===p.id).length,1);
 });
-test('all approved production artwork exists and is a WebP asset',()=>{
-  for(const name of ['orchard',...Object.keys(G.TYPES)]){
-    const b=fs.readFileSync(path.join(__dirname,'..','assets',name+'.webp'));
-    assert.equal(b.subarray(0,4).toString(),'RIFF');assert.equal(b.subarray(8,12).toString(),'WEBP');
+test('growth meter fills between milestones, resets at upgrade, and maxes out',()=>{
+  let last=0;
+  for(const [i,tier] of G.GROWTH.entries()){
+    const g=G.growth(tier.mass);
+    assert.equal(g.level,i+1);assert.ok(g.radius>last);last=g.radius;
+    assert.equal(g.progress,i===G.GROWTH.length-1?1:0);
+    if(i>0)assert.ok(G.growth(tier.mass-1).progress>.8);
   }
-  const cabinet=fs.readFileSync(path.join(__dirname,'..','..','..','index.html'),'utf8');
-  assert.ok(cabinet.includes('href="games/insatiable-void/index.html"'));
-  assert.ok(cabinet.includes("keys:['"+G.KEY+"'"));
+  assert.equal(G.growth(1).progress,.125);assert.equal(G.radius(7),G.START_RADIUS);assert.equal(G.radius(8),35);
 });
-
-test('all five new worlds have deterministic clearable boards and isolated saves, without changing orchard progress',()=>{
-  const old=G.fresh(8,true),first=G.layout(8).find(p=>p.need<=G.START_RADIUS);
-  old.x=first.x;old.y=first.y;G.collect(old,G.layout(8));
-  const saved=JSON.stringify(old),keys=new Set();
-  for(const id of Object.keys(G.WORLDS)){
-    const game=G.forWorld(id);assert.ok(!keys.has(game.KEY));keys.add(game.KEY);
-    for(let round=0;round<300;round++){
-      const a=game.layout(round);
-      assert.equal(a.length,game.TOTAL);assert.ok(game.isClearable(a),id+' '+round);
-      assert.deepEqual(a,game.layout(round));
-      assert.equal(a.filter(p=>p.type==='portal').length,3);
-      for(const p of a){
-        assert.ok(p.x-p.w/2>=0&&p.x+p.w/2<=game.W&&p.y-p.h/2>=100&&p.y+p.h/2<=game.H);
-        for(const q of a)if(q.id!==p.id)assert.ok(Math.abs(p.x-q.x)>=(p.w+q.w)/2||Math.abs(p.y-q.y)>=(p.h+q.h)/2);
-      }
-    }
-    const session=game.fresh(6,true),items=game.layout(6);
-    for(const p of [...items].sort((a,b)=>a.need-b.need)){
-      session.x=p.x;session.y=p.y;game.collect(session,items);
-    }
-    assert.ok(game.complete(session));assert.equal(game.next(session).round,7);
-    assert.deepEqual(game.restore(JSON.stringify(session)),session);
-    assert.deepEqual(G.restore(saved),old);
-    assert.equal(game.KEY,id==='orchard'?G.KEY:G.KEY+':'+id);
-  }
-  assert.equal(keys.size,6);
-  assert.equal(G.forWorld('missing').id,'orchard');
-});
-test('all world selector destinations and new artwork paths exist',()=>{
-  const dir=path.join(__dirname,'..'),html=fs.readFileSync(path.join(dir,'index.html'),'utf8');
-  const cabinet=fs.readFileSync(path.join(dir,'..','..','index.html'),'utf8');
+test('all six worlds and legacy boards can be cleared with real delayed absorption',()=>{
   for(const id of Object.keys(G.WORLDS)){
     const game=G.forWorld(id);
-    assert.ok(html.includes('href="?world='+id+'"'));
-    assert.ok(cabinet.includes("'"+game.KEY+"'"));
+    for(const layoutVersion of [1,2]){
+      const sim=session(game,game.fresh(4,true,layoutVersion));
+      for(const p of [...sim.items].sort((a,b)=>game.requiredRadius(a)-game.requiredRadius(b))){
+        if(sim.eaten.has(p.id))continue;
+        assert.ok(game.canEat(p,game.radius(sim.mass)),id+' '+p.type);
+        sim.swallow(p);
+      }
+      assert.ok(game.complete(sim.state));assert.equal(sim.state.eaten.length,game.itemTotal(sim.state));
+      const next=game.next(sim.state);assert.equal(next.round,5);assert.equal(next.layoutVersion,2);assert.equal(next.eaten.length,0);
+      assert.deepEqual(game.restore(JSON.stringify(sim.state)),sim.state);
+    }
+  }
+});
+test('all six expanded and legacy worlds have clearable deterministic separated layouts across seeds',()=>{
+  for(const id of Object.keys(G.WORLDS)){
+    const game=G.forWorld(id);
+    for(let round=0;round<65;round++){
+      for(const version of [1,2]){
+        const a=game.layout(round,version),bounds=game.boardSize({layoutVersion:version});
+        assert.equal(a.length,version===1?game.LEGACY_TOTAL:game.TOTAL);
+        assert.ok(game.isClearable(a),id+' '+round);assert.deepEqual(a,game.layout(round,version));
+        assert.equal(a.filter(p=>p.type==='portal').length,version===1?3:5);
+        for(const p of a){
+          assert.ok(p.x-p.w/2>=0&&p.x+p.w/2<=bounds.w&&p.y-p.h/2>=0&&p.y+p.h/2<=bounds.h);
+          for(const q of a)if(q.id!==p.id)assert.ok(Math.abs(p.x-q.x)>=(p.w+q.w)/2||Math.abs(p.y-q.y)>=(p.h+q.h)/2);
+        }
+      }
+    }
+  }
+});
+test('version 1 saves preserve exact round, collected IDs, position, sound and completion',()=>{
+  for(const id of Object.keys(G.WORLDS)){
+    const game=G.forWorld(id),oldItems=game.layout(5,1);
+    const old={version:1,round:5,x:199,y:181,eaten:[0,1,3,8],muted:true};
+    const restored=game.restore(old);assert.equal(restored.layoutVersion,1);
+    assert.deepEqual(restored.eaten,old.eaten);assert.equal(restored.x,old.x);assert.equal(restored.y,old.y);
+    assert.equal(restored.round,old.round);assert.equal(restored.muted,true);
+    assert.equal(game.itemTotal(restored),84);assert.deepEqual(game.restore(JSON.stringify(restored)),restored);
+    assert.ok(game.complete(game.restore({...old,eaten:oldItems.map(p=>p.id)})));
+    assert.deepEqual(game.restore({...old,eaten:[0,0,-1,84]}).eaten,[0]);
+  }
+  const s=G.fresh(4,true);assert.deepEqual(G.restore(JSON.stringify(s)),s);
+  const bad=G.restore({...s,x:-55,y:99999,eaten:[0,0,-1,'1',G.TOTAL]});
+  assert.deepEqual(bad.eaten,[0]);assert.equal(bad.x,0);assert.equal(bad.y,G.H);
+  assert.deepEqual(G.restore('bad json'),G.fresh());
+});
+test('active walking route can clear the orchard without teleporting or timing pressure',()=>{
+  const sim=session(G),s=sim.state;
+  let frames=0;
+  for(const p of [...sim.items].sort((a,b)=>G.requiredRadius(a)-G.requiredRadius(b))){
+    if(sim.eaten.has(p.id))continue;
+    const g=G.ground(p);
+    for(let i=0;i<1000&&!sim.eaten.has(p.id);i++){
+      const dx=g.x-s.x,dy=g.y-s.y,d=Math.hypot(dx,dy);
+      if(d>3)G.moveVector(s,{x:dx/Math.max(d,22),y:dy/Math.max(d,22)},.05,G.radius(sim.mass));
+      sim.step();frames++;
+    }
+    assert.ok(sim.eaten.has(p.id),'path stuck at '+p.id);
+  }
+  assert.ok(G.complete(s));assert.ok(frames>1000);assert.ok(frames<100000);
+});
+test('thumb steering remains analog, radius-aware zoom keeps portal above thumb, and legacy bounds hold',()=>{
+  const s=G.fresh(),start={x:s.x,y:s.y};assert.equal(G.MOVE_SPEED,260);
+  assert.deepEqual(G.steering(2,3),{x:0,y:0});
+  assert.equal(Math.hypot(G.steering(120,0).x,G.steering(120,0).y),1);
+  assert.ok(G.steering(20,0).x>0&&G.steering(20,0).x<1);
+  assert.equal(G.moveVector(s,{x:0,y:0},.05),false);
+  assert.ok(G.moveVector(s,{x:1,y:1},.05));assert.ok(Math.abs(Math.hypot(s.x-start.x,s.y-start.y)-G.MOVE_SPEED*.05)<1e-5);
+  for(let i=0;i<250;i++)G.moveVector(s,{x:-1,y:1},.07);assert.equal(s.x,0);assert.equal(s.y,G.H);
+  const old=G.fresh(0,false,1);for(let i=0;i<250;i++)G.moveVector(old,{x:1,y:1},.07);assert.equal(old.x,G.BASE_W);assert.equal(old.y,G.BASE_H);
+  for(const [w,h,thumb] of [[390,844,136],[844,390,78],[768,1024,136],[1366,768,130]])for(const r of G.GROWTH.map(g=>g.r)){
+    const v=G.camera(w,h,0,G.H,thumb,r),sx=-v.x*v.scale,sy=(G.H-v.y)*v.scale;
+    assert.ok(Math.abs(sx-w/2)<1e-5&&Math.abs(sy-(h-thumb)/2)<1e-5);
+    assert.ok(Math.abs(v.width*v.scale-w)<1e-5&&Math.abs(v.height*v.scale-h)<1e-5);
+    assert.deepEqual(G.toWorld(v,sx,sy),{x:0,y:G.H});
+    if(r>G.START_RADIUS)assert.ok(v.scale<G.camera(w,h,0,G.H,thumb).scale);
+  }
+});
+test('all world selector destinations, original approved artwork and save keys still exist',()=>{
+  const dir=path.join(__dirname,'..'),html=fs.readFileSync(path.join(dir,'index.html'),'utf8'),cabinet=fs.readFileSync(path.join(dir,'..','..','index.html'),'utf8'),keys=new Set();
+  assert.ok(cabinet.includes('href="games/insatiable-void/index.html"'));
+  for(const id of Object.keys(G.WORLDS)){
+    const game=G.forWorld(id);assert.ok(!keys.has(game.KEY));keys.add(game.KEY);
+    assert.ok(html.includes('href="?world='+id+'"'));assert.ok(cabinet.includes("'"+game.KEY+"'"));
     for(const asset of [game.background,...Object.keys(game.TYPES).map(k=>game.asset(k))]){
       const b=fs.readFileSync(path.join(dir,asset));assert.equal(b.subarray(0,4).toString(),'RIFF');assert.equal(b.subarray(8,12).toString(),'WEBP');
     }

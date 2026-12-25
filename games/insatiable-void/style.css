@@ -63,3 +63,17 @@ dialog .secondary{background:#ead1a2;color:#432c1c}
 .world-card span{position:absolute;left:0;right:0;bottom:0;text-align:center;padding:5px 3px 7px;background:linear-gradient(transparent,#21140bdf 45%);font-size:clamp(12px,2.1vw,21px);font-weight:bold;text-shadow:0 1px 4px #21140b}
 @media(orientation:portrait){.world-grid{grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:repeat(3,minmax(0,1fr))}.world-card span{font-size:clamp(11px,3.5vw,21px)}}
 @media(max-height:420px) and (orientation:landscape){.world-picker{padding:5px 10px 8px;gap:5px}.world-header .control.art{width:43px;height:43px}.title-portal{width:55px}.world-card span{font-size:13px;padding-bottom:4px}}
+
+/* Separate the world-clear bar from the more prominent next-growth bar.
+   Both reuse the approved illustration and antique gold palette. */
+.meters{flex:1;min-width:0;max-width:490px;display:grid;gap:3px;pointer-events:none}
+.meters .progress{height:clamp(23px,4vw,34px);max-width:none;min-width:0;padding:1px 6px 1px 3px;border-width:2px}
+.meters .fruit-icons img{width:clamp(13px,2vw,25px);height:clamp(14px,2.2vw,27px)}
+.growth{height:clamp(30px,5vw,43px);display:flex;align-items:center;gap:5px;padding:2px 5px;background:linear-gradient(#39234d,#24132e);border:2px solid #d3a5ea;border-radius:999px;box-shadow:0 2px 6px #26172a9e}
+.growth-track{flex:1;min-width:0;height:65%;border-radius:999px;background:#170d25;border:1px solid #b18bc7;overflow:hidden;box-shadow:inset 0 2px 5px #0008}
+#growth-fill{display:block;width:0;height:100%;border-radius:999px;background:linear-gradient(#f1d4ff,#c67ef5 50%,#8b47bc);box-shadow:inset 0 1px 3px #f8eaff;transition:width .12s ease}
+.little-hole{width:20px;height:14px;object-fit:contain;flex:none}
+.growth-goal{width:34px;height:100%;display:grid;place-items:center;position:relative;flex:none}
+.growth-goal img{width:100%;height:100%;object-fit:contain}
+#growth-level{position:absolute;color:#fff4df;font:700 13px Georgia,serif;text-shadow:0 1px 3px black}
+@media(orientation:landscape) and (max-height:520px){.meters .progress{height:22px}.growth{height:30px}}

@@ -11,29 +11,33 @@ $('check').setAttribute('aria-label',G.world.title+' cleared');
 G.world.icons.forEach((name,i)=>{$('icon-'+i).src=G.asset(name)});
 let state;try{state=G.restore(localStorage.getItem(G.KEY))}catch{state=G.fresh()}
 let items=[],eatenSet=new Set(),mass=0,displayRadius=G.START_RADIUS;
-let vw=1,vh=1,dpr=1,thumbHeight=0,view=G.camera(vw,vh,state.x,state.y,thumbHeight);
-let pointer=null,keys=new Set(),animations=[],stars=[],images={},ready=false,last=0,raf=0,finishAt=0,lastSave=0;
+let vw=1,vh=1,dpr=1,thumbHeight=0,view=G.camera(vw,vh,state.x,state.y,thumbHeight,displayRadius);
+let pointer=null,keys=new Set(),active=new Map(),stars=[],images={},ready=false,last=0,raf=0,finishAt=0,lastSave=0;
 const reduced=matchMedia('(prefers-reduced-motion: reduce)');
 function save(){try{localStorage.setItem(G.KEY,JSON.stringify(state))}catch{}}
 function clearInput(){
   pointer=null;keys.clear();
 }
 function updateStatus(){
-  const count=state.eaten.length;
-  $('progress').setAttribute('aria-valuemax',String(G.TOTAL));$('progress').setAttribute('aria-valuenow',String(count));
-  $('fill').style.width=count/G.TOTAL*100+'%';
-  $('status').textContent=G.complete(state)?G.world.title+' cleared':count+' of '+G.TOTAL+' objects collected';
+  const count=state.eaten.length,total=G.itemTotal(state),growth=G.growth(mass);
+  $('progress').setAttribute('aria-valuemax',String(total));$('progress').setAttribute('aria-valuenow',String(count));
+  $('fill').style.width=count/total*100+'%';
+  $('growth-fill').style.width=growth.progress*100+'%';
+  $('growth').setAttribute('aria-valuenow',String(Math.round(growth.progress*100)));
+  $('growth').setAttribute('aria-valuetext',growth.nextMass===null?'Largest size':Math.round(growth.progress*100)+'% to size '+(growth.level+1));
+  $('growth-level').textContent=growth.nextMass===null?growth.level:growth.level+1;
+  $('status').textContent=G.complete(state)?G.world.title+' cleared':count+' of '+total+' objects collected, size '+growth.level;
   $('mute').textContent=state.muted?'Sound off':'Sound on';$('mute').setAttribute('aria-pressed',String(state.muted));
 }
 function resetSession(){
-  items=G.layout(state.round);eatenSet=new Set(state.eaten);mass=G.massFor(items,state.eaten);
-  displayRadius=G.radius(mass);animations=[];stars=[];finishAt=0;clearInput();updateStatus();
-  $('completion').hidden=!G.complete(state)||!ready;view=G.camera(vw,vh,state.x,state.y,thumbHeight);save();
+  items=G.layout(state.round,state.layoutVersion);eatenSet=new Set(state.eaten);mass=G.massFor(items,state.eaten);
+  displayRadius=G.radius(mass);active=new Map();stars=[];finishAt=0;clearInput();updateStatus();
+  $('completion').hidden=!G.complete(state)||!ready;view=G.camera(vw,vh,state.x,state.y,thumbHeight,displayRadius);save();
 }
 function resize(){
   const rect=field.getBoundingClientRect();vw=Math.max(1,rect.width);vh=Math.max(1,rect.height);thumbHeight=steer.getBoundingClientRect().height;
   dpr=Math.max(1,Math.min(window.devicePixelRatio||1,2));field.width=Math.round(vw*dpr);field.height=Math.round(vh*dpr);
-  view=G.camera(vw,vh,state.x,state.y,thumbHeight);if(ready)draw(performance.now());
+  view=G.camera(vw,vh,state.x,state.y,thumbHeight,displayRadius);if(ready)draw(performance.now());
 }
 function picture(name,src){return new Promise((resolve,reject)=>{
   const i=new Image();i.onload=()=>resolve([name,i]);i.onerror=()=>reject(Error('Artwork unavailable'));i.src=src;
@@ -46,47 +50,57 @@ async function load(){
   }catch{$('loading').hidden=true;$('retry').hidden=false}
 }
 function schedule(){if(!raf&&!document.hidden)raf=requestAnimationFrame(tick)}
-function sprite(p,x=p.x,y=p.y,scale=1,angle=0,opacity=1,shadow=true){
+function sprite(p,x=G.ground(p).x,y=G.ground(p).y,scale=1,angle=0,opacity=1,shadow=true){
   const image=images[p.type];if(!image)return;
+  const {w,h}=G.dimensions(p);
   ctx.save();ctx.translate(x,y);ctx.rotate(angle);ctx.globalAlpha=opacity;
   if(shadow&&p.type!=='portal'){
-    ctx.fillStyle='rgba(52,66,24,.17)';ctx.beginPath();ctx.ellipse(0,p.h*.29*scale,p.w*.35*scale,Math.max(2,p.h*.11*scale),0,0,Math.PI*2);ctx.fill();
+    ctx.fillStyle='rgba(52,66,24,.17)';ctx.beginPath();ctx.ellipse(0,h*.11*scale,w*.35*scale,Math.max(2,h*.11*scale),0,0,Math.PI*2);ctx.fill();
   }
-  let w=p.w,h=p.h;
-  if(G.id!=='orchard'&&image.naturalWidth&&image.naturalHeight){
-    const fit=Math.min(w/image.naturalWidth,h/image.naturalHeight);
-    w=image.naturalWidth*fit;h=image.naturalHeight*fit;
-  }
-  ctx.drawImage(image,-w*scale/2,-h*scale/2,w*scale,h*scale);ctx.restore();
+  // Pivot about the object's ground contact rather than its center.
+  ctx.drawImage(image,-w*scale/2,-h*scale*(p.type==='portal'?.5:.68),w*scale,h*scale);ctx.restore();
 }
 function draw(now){
   if(!ready)return;
-  view=G.camera(vw,vh,state.x,state.y,thumbHeight);
+  view=G.camera(vw,vh,state.x,state.y,thumbHeight,displayRadius);
   ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,vw,vh);
   ctx.save();ctx.scale(view.scale,view.scale);ctx.translate(-view.x,-view.y);
-  // Mirrored grass appears only beyond the traversable world and is
-  // slightly shaded. This keeps the active portal centered at the edges too.
-  for(let iy=-1;iy<=1;iy++)for(let ix=-1;ix<=1;ix++){
-    const x=ix*G.W,y=iy*G.H;
-    if(x+G.W<=view.x||x>=view.x+view.width||y+G.H<=view.y||y>=view.y+view.height)continue;
-    ctx.save();ctx.translate(x+(ix?G.W:0),y+(iy?G.H:0));ctx.scale(ix?-1:1,iy?-1:1);
-    ctx.drawImage(images.board,0,0,G.W,G.H);ctx.restore();
-    if(ix||iy){ctx.fillStyle=G.world.edge;ctx.fillRect(x,y,G.W,G.H)}
+  const bounds=G.boardSize(state);
+  // Reuse the approved painting at its original scale. Reflections align
+  // at tile edges; only tiles outside the traversable world are shaded.
+  const firstX=Math.floor(view.x/G.BASE_W),lastX=Math.ceil((view.x+view.width)/G.BASE_W);
+  const firstY=Math.floor(view.y/G.BASE_H),lastY=Math.ceil((view.y+view.height)/G.BASE_H);
+  for(let iy=firstY;iy<lastY;iy++)for(let ix=firstX;ix<lastX;ix++){
+    const x=ix*G.BASE_W,y=iy*G.BASE_H,flipX=Math.abs(ix%2)===1,flipY=Math.abs(iy%2)===1;
+    ctx.save();ctx.translate(x+(flipX?G.BASE_W:0),y+(flipY?G.BASE_H:0));ctx.scale(flipX?-1:1,flipY?-1:1);
+    ctx.drawImage(images.board,0,0,G.BASE_W,G.BASE_H);ctx.restore();
+    if(x<0||y<0||x>=bounds.w||y>=bounds.h){ctx.fillStyle=G.world.edge;ctx.fillRect(x,y,G.BASE_W,G.BASE_H)}
   }
-  ctx.strokeStyle=G.world.border;ctx.lineWidth=4;ctx.strokeRect(0,0,G.W,G.H);
-  // A subtle expansion follows each successful meal. The approved portal
-  // illustration is untouched; only a gentle halo is animated separately.
-  const r=displayRadius,w=r*2.28,h=w*213/337;
+  ctx.strokeStyle=G.world.border;ctx.lineWidth=4;ctx.strokeRect(0,0,bounds.w,bounds.h);
+  // Render the approved rim at a size that makes the black aperture match
+  // the very same radius used for physical fit.
+  const r=displayRadius,w=r*2/G.ART_WIDTH_RATIO,h=w*213/337;
   if(!reduced.matches){ctx.save();ctx.globalAlpha=.13+.05*Math.sin(now/420);ctx.fillStyle='#d59bff';ctx.beginPath();ctx.ellipse(state.x,state.y,w*.51,h*.48,0,0,Math.PI*2);ctx.fill();ctx.restore()}
   ctx.drawImage(images.portal,state.x-w/2,state.y-h/2,w,h);
-  for(const p of items){
-    if(eatenSet.has(p.id)||p.x+p.w<view.x||p.x-p.w>view.x+view.width||p.y+p.h<view.y||p.y-p.h>view.y+view.height)continue;
-    sprite(p);
+  // Falling sprites are clipped to the dark aperture so they visibly
+  // disappear below the rim, not just shrink across the ground.
+  for(const a of active.values()){
+    if(!a.committed)continue;
+    const pose=G.absorptionPose(a,state,r,reduced.matches);
+    if(!pose.inside)continue;
+    ctx.save();ctx.beginPath();ctx.ellipse(state.x,state.y,r,r*G.OPENING_RATIO,0,0,Math.PI*2);ctx.clip();
+    sprite(a.p,pose.x,pose.y,pose.scale,pose.angle,1,false);ctx.restore();
   }
-  // Shrink, rotate and pull each collectible into the travelling portal.
-  for(const a of animations){
-    const t=G.clamp((now-a.start)/a.duration,0,1),ease=t*t*(3-2*t),s=Math.max(.001,1-ease);
-    sprite(a.p,a.p.x+(state.x-a.p.x)*ease,a.p.y+(state.y-a.p.y)*ease,s,reduced.matches?0:a.spin*ease,1-t*.6,false);
+  for(const p of items){
+    if(eatenSet.has(p.id))continue;
+    const a=active.get(p.id);
+    if(a){
+      const pose=G.absorptionPose(a,state,r,reduced.matches);
+      if(!pose.inside)sprite(p,pose.x,pose.y,pose.scale,pose.angle,1,!a.committed);
+      continue;
+    }
+    if(p.x+p.w<view.x||p.x-p.w>view.x+view.width||p.y+p.h<view.y||p.y-p.h>view.y+view.height)continue;
+    sprite(p);
   }
   for(const p of stars){
     const t=G.clamp((now-p.start)/p.duration,0,1);if(t>=1)continue;
@@ -130,13 +144,14 @@ function tick(now){
   if(!ready||document.hidden)return;
   if(!$('settings').open&&!G.complete(state)){
     const vector=getVector();
-    if(vector)G.moveVector(state,vector,dt);
-    const result=G.collect(state,items,eatenSet,mass);mass=result.mass;
+    if(vector)G.moveVector(state,vector,dt,displayRadius);
+    const previousLevel=G.growth(mass).level;
+    const result=G.advanceAbsorption(state,items,eatenSet,mass,active,dt,displayRadius,reduced.matches);mass=result.mass;
     if(result.eaten.length){
       for(const p of result.eaten){
-        animations.push({p,start:now,duration:reduced.matches?70:230+p.need*.9,spin:(p.id%2===0?-1:1)*.9});
-        burst(p.x,p.y,now,p.need>75?9:4);
+        burst(state.x,state.y,now,G.requiredRadius(p)>75?9:3);
       }
+      if(G.growth(mass).level>previousLevel)burst(state.x,state.y,now,reduced.matches?6:18,true);
       plop();updateStatus();save();
       if(G.complete(state)){clearInput();finishAt=now+(reduced.matches?200:1000);burst(state.x,state.y,now,reduced.matches?12:38,true)}
     }
@@ -144,7 +159,7 @@ function tick(now){
   }
   const targetRadius=G.radius(mass);displayRadius=reduced.matches?targetRadius:displayRadius+(targetRadius-displayRadius)*Math.min(1,dt*10);
   if(Math.abs(targetRadius-displayRadius)<.05)displayRadius=targetRadius;
-  animations=animations.filter(a=>now-a.start<a.duration);stars=stars.filter(s=>now-s.start<s.duration);
+  stars=stars.filter(s=>now-s.start<s.duration);
   if(finishAt&&now>=finishAt){finishAt=0;$('completion').hidden=false}
   draw(now);schedule();
 }
