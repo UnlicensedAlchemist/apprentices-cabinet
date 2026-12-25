@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#39251e">
+<title>Kitty Jewelry Shop · The Apprentice’s Cabinet</title>
+<style>
+*{box-sizing:border-box}
+:root{color-scheme:light;font-family:Georgia,serif;background:#302018;color:#472916}
+body{margin:0;min-height:100vh;min-height:100dvh;display:grid;place-items:center;overflow:hidden}
+button,a{-webkit-tap-highlight-color:transparent;touch-action:manipulation}
+button{font:inherit;cursor:pointer;color:inherit}button:focus-visible,a:focus-visible{outline:3px solid #fff1a4;outline-offset:3px}
+img{display:block;user-select:none;-webkit-user-drag:none;pointer-events:none}
+[hidden]{display:none!important}
+.shop{position:relative;width:min(100vw,177.78dvh);aspect-ratio:16/9;overflow:hidden;isolation:isolate;background:linear-gradient(0deg,#2d1b17,#6b4029 34%,#432718 66%);container-type:inline-size}
+.room{position:absolute;width:100%;height:75%;top:0;left:0;object-fit:fill;filter:brightness(.85) saturate(.86)}
+.roomShade{position:absolute;inset:0 0 18%;background:linear-gradient(0deg,#39231c 0%,transparent 24%,transparent 100%);pointer-events:none}
+.sign{position:absolute;left:8%;top:0;width:23%;height:26%;object-fit:contain;object-position:top}
+.icon{position:absolute;width:7.3%;aspect-ratio:1;background:none;padding:0;border:0;z-index:5;display:block;filter:drop-shadow(0 2px 3px #1a0d09b0)}
+.icon img{width:100%;height:100%;object-fit:contain}
+.icon:active,.next:active{transform:scale(.96)}
+.home{top:2%;left:1.2%}.settings{top:2%;right:1.2%}
+.order{position:absolute;z-index:3;right:8.1%;top:7%;width:23%;height:54%;background:url('assets/order.webp') center/100% 100% no-repeat;filter:drop-shadow(0 3px 4px #1a0d09a0)}
+.order-rows{position:absolute;top:23.5%;bottom:9%;left:10%;right:9%;display:flex;flex-direction:column;justify-content:center;gap:2%;background:radial-gradient(ellipse at 45% 40%,#ffe1a9,#f3c88e);border-radius:6%;padding:3%}
+.order-row{display:grid;grid-template-columns:auto 29% 1fr;align-items:center;gap:6%;min-height:20%;flex:1;border-bottom:1px solid #ae754a52}
+.order-row:last-child{border-bottom:0}
+.order-number{font-size:clamp(17px,4cqw,60px);font-weight:bold;line-height:1;white-space:nowrap}
+.order-gem{width:100%;max-height:95%;object-fit:contain;aspect-ratio:1}
+.order-tally{display:grid;grid-template-columns:repeat(3,1fr);gap:3px;align-items:center;align-content:center}
+.order-tally i{aspect-ratio:1;border-radius:50%;border:1px solid #ae754a;background:#ffe9bb;box-shadow:0 1px 0 #fff7 inset}
+.order-tally i.filled{background:#497245;border-color:#385c36}
+.order-row.excess .order-number{color:#a43f32}
+.order-row.excess .order-tally i.filled{background:#b27342;border-color:#a25a32}
+.order-voice{top:62%;right:8.4%;width:6.3%}.completed .order-voice{top:61%;right:33%}
+.cat-area{position:absolute;left:18%;width:49%;top:6%;height:67%;display:grid;place-items:center;z-index:2;isolation:isolate}
+.cushion{position:absolute;bottom:0;width:95%;height:36%;object-fit:fill;filter:drop-shadow(0 5px 5px #1d0e0caa)}
+.cat-pose{position:absolute;bottom:12%;height:91%;aspect-ratio:440/374;width:auto;max-width:100%;filter:drop-shadow(0 3px 3px #21110da0)}
+.cat-pose.front{aspect-ratio:335/390;height:93%;max-width:90%}
+.cat-image{width:100%;height:100%;object-fit:contain}
+.necklace{position:absolute;inset:0;pointer-events:none}
+.chain{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.setting{position:absolute;transform:translate(-50%,-50%);width:var(--gem-size);aspect-ratio:1;border-radius:50%;border:2px solid #f9ce69;background:radial-gradient(circle,#583b36ad,#302320d9);box-shadow:0 0 0 1px #75441d,0 1px 3px #321b13,0 0 0 2px #9a632d55 inset;pointer-events:auto;display:grid;place-items:center;padding:7%;padding:clamp(1px,.3cqw,4px);touch-action:manipulation}
+.setting::before{content:'';position:absolute;inset:-3px;border-radius:50%;border:1px solid #fff0ab;opacity:.7;pointer-events:none}
+.setting.empty{background:radial-gradient(circle,#37251d6b,#382322a0)}
+.setting img{width:100%;height:100%;object-fit:contain;filter:drop-shadow(0 1px 1px #201310)}
+.setting.attention{box-shadow:0 0 0 3px #ffbc74,0 0 12px #ffe2b1}
+.completed .setting{pointer-events:none;cursor:default;background:transparent;border-color:#e8a855}
+.completed .setting img{filter:drop-shadow(0 0 4px #ffde8b)}
+.tray{position:absolute;left:4%;bottom:4%;width:78%;height:21.5%;background:url('assets/tray.webp') center/100% 100% no-repeat;display:grid;grid-template-columns:repeat(6,1fr);gap:.6%;padding:1.25% 1.1% 1.5%;z-index:4;filter:drop-shadow(0 4px 4px #160c09b0)}
+.gem-button{min-width:0;width:100%;height:100%;border:0;background:none;padding:8%;display:grid;place-items:center;touch-action:none;border-radius:10px}
+.gem-button img{width:90%;height:90%;max-height:100%;object-fit:contain;filter:drop-shadow(0 3px 3px #160c0990)}
+.gem-button:active img{transform:scale(.95)}
+.gem-button:disabled{opacity:.72;cursor:default}
+.next{background:none;border:0;padding:0;position:absolute;right:1.6%;bottom:3.7%;width:15.3%;height:22%;z-index:5;filter:drop-shadow(0 4px 4px #170d09aa)}
+.next img{width:100%;height:100%;object-fit:contain}
+.next:not([hidden]){animation:arrive .28s ease-out both}
+@keyframes arrive{from{opacity:0;transform:scale(.82)}to{opacity:1;transform:scale(1)}}
+.thanks{position:absolute;right:6.5%;top:60%;width:25%;padding:1.3% 1.6%;background:#f8dca7;border:3px double #9a5d2a;border-radius:40% 40% 40% 10%;font-size:clamp(11px,1.85cqw,29px);text-align:center;line-height:1.2;color:#4c2b16;box-shadow:0 2px 6px #2a181b77;z-index:3;pointer-events:none}
+.drag-ghost{position:fixed;z-index:30;pointer-events:none;transform:translate(-50%,-50%);object-fit:contain;width:58px;height:58px;filter:drop-shadow(0 3px 5px #160c09aa)}
+.sr-only{position:absolute;width:1px;height:1px;padding:0;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap}
+dialog{width:min(92vw,440px);max-height:90dvh;overflow:auto;background:#f3dfb9;color:#432c1c;border:3px double #94652e;border-radius:12px;padding:20px;box-shadow:0 12px 50px #0008;text-align:center}dialog::backdrop{background:#24170fc9}dialog h2{margin:0 0 12px;font-weight:normal;font-style:italic}dialog button{display:block;width:100%;min-height:48px;margin:12px 0;padding:10px;background:#65432d;color:#fff0cf;border:2px solid #b58a4d;border-radius:8px}dialog .secondary{background:#ead1a2;color:#432c1c}dialog button:focus-visible{outline-color:#6a4319}dialog button img{display:inline;width:30px;height:30px;vertical-align:middle;margin-right:8px}
+@media(orientation:portrait){
+ .shop{width:min(100vw,77dvh);aspect-ratio:3/4}
+ .room{height:74%;object-fit:cover;object-position:center}
+ .sign{left:13%;width:39%;height:23%}
+ .icon{width:12%;min-width:36px}
+ .order{top:8%;right:8%;width:37%;height:34%}
+ .order-number{font-size:5.5cqw}
+ .order-voice{top:43%;right:9%;width:10%}
+ .cat-area{left:3%;width:86%;top:35%;height:43%}
+ .cat-pose{height:91%}
+ .tray{left:2%;width:96%;bottom:4%;height:16%;padding:2% 1.4%}
+ .next{width:25%;height:14%;bottom:20%;right:1%}
+ .thanks{width:37%;right:4%;top:43%;font-size:3.4cqw}
+ .completed .order-voice{top:43%;right:43%;width:10%}
+}
+@media(prefers-reduced-motion:reduce){*{animation:none!important}}
+</style>
+</head>
+<body>
+<main class="shop" id="shop" aria-label="Kitty Jewelry Shop">
+ <img class="room" src="assets/shop.webp" alt="">
+ <div class="roomShade"></div>
+ <img class="sign" src="assets/title.webp" alt="Kitty Jewelry Shop">
+ <a class="icon home" href="../../index.html" aria-label="Return to Cabinet"><img src="assets/home.webp" alt=""></a>
+ <button class="icon settings" id="gear" aria-label="Settings"><img src="assets/gear.webp" alt=""></button>
+ <section class="order" aria-label="Customer's order"><div class="order-rows" id="order"></div></section>
+ <button class="icon order-voice" id="voice" aria-label="Read customer order"><img src="assets/speak.webp" alt=""></button>
+ <section class="cat-area" id="catArea" aria-label="Place jewels on the cat's necklace">
+  <img class="cushion" src="assets/cushion.webp" alt="">
+  <div class="cat-pose" id="pose"><img class="cat-image" id="cat" src="assets/cat-side.webp" alt="Cat waiting for jewels"><div class="necklace" id="necklace"><canvas class="chain" id="chain"></canvas><div id="slots"></div></div></div>
+ </section>
+ <div class="thanks" id="thanks" hidden>Thank you for giving me my diamonds!</div>
+ <section class="tray" id="tray" aria-label="Gemstone tray"></section>
+ <button class="next" id="next" aria-label="Next customer" hidden><img src="assets/next.webp" alt=""></button>
+ <div class="sr-only" id="status" role="status" aria-live="polite"></div>
+</main>
+<img class="drag-ghost" id="ghost" alt="" hidden>
+<dialog id="settings" aria-labelledby="heading"><h2 id="heading">Jewelry Shop Settings</h2>
+ <section id="choices"><button id="sound"></button><button id="reset"><img src="assets/reset.webp" alt="">Start over</button><button class="secondary" id="close">Return to shop</button></section>
+ <section id="confirmation" hidden><p>Start over with the very first jewelry order?</p><button id="confirm">Yes, start over</button><button class="secondary" id="cancel">Keep my progress</button></section>
+</dialog>
+<audio id="thankAudio" src="assets/thank-you.mp3" preload="auto"></audio>
+<script src="game.js"></script>
+<script src="shop.js"></script>
+</body>
+</html>
