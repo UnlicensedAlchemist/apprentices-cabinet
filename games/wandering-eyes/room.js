@@ -5,6 +5,8 @@ const viewport=$('viewport'),world=$('world'),targets=$('targets'),counter=$('co
 let state;try{state=G.restore(localStorage.getItem(G.KEY))}catch{state=G.restore(null)}
 let eyes=[],view=null,previousSize=null,highlight=null;
 let pointers=new Map(),gesture=null;
+const roomImage=$('roomImage');
+let sceneReady=false,loadSequence=0,loadedScene=null,preloadImage=null;
 const getSize=()=>({w:Math.max(1,viewport.clientWidth),h:Math.max(1,viewport.clientHeight)});
 function persist(){try{localStorage.setItem(G.KEY,JSON.stringify(state))}catch{}}
 function renderView(){
@@ -31,8 +33,8 @@ function renderStatus(){
   const n=state.found.length;
   counter.textContent=n+'/'+G.COUNT;
   counter.setAttribute('aria-label',n+' of '+G.COUNT+' eyes found');
-  $('completion').hidden=n!==G.COUNT;
-  $('hint').hidden=n===G.COUNT;
+  $('completion').hidden=!sceneReady||n!==G.COUNT;
+  $('hint').hidden=!sceneReady||n===G.COUNT;
 }
 function placeEyes(){
   highlight=null;targets.replaceChildren();eyes=G.layout(state.round);
@@ -50,6 +52,7 @@ function placeEyes(){
   renderStatus();
 }
 function take(id){
+  if(!sceneReady)return;
   const next=G.collect(state,id);if(next===state)return;state=next;persist();
   const item=targets.querySelector('[data-eye="'+id+'"]');
   if(item){item.classList.remove('hint');item.classList.add('found');item.disabled=true;item.tabIndex=-1;
@@ -57,9 +60,41 @@ function take(id){
   if(highlight===id)highlight=null;
   renderStatus();
 }
+async function showScene(){
+  const scene=G.sceneFor(state.round),sequence=++loadSequence;
+  sceneReady=false;highlight=null;targets.replaceChildren();eyes=[];
+  pointers.clear();gesture=null;viewport.classList.remove('dragging');
+  viewport.dataset.state='loading';viewport.setAttribute('aria-busy','true');
+  $('sceneLoading').hidden=false;$('sceneRetry').hidden=true;
+  renderStatus();
+  try{
+    if(loadedScene!==scene.id||roomImage.getAttribute('src')!==scene.asset||!roomImage.complete||!roomImage.naturalWidth){
+      // Decode only this scene; never show eyes over the previous room.
+      roomImage.alt=scene.alt;
+      if(typeof roomImage.decode==='function'){
+        roomImage.src=scene.asset;
+        await roomImage.decode();
+      }else{
+        await new Promise((resolve,reject)=>{
+          roomImage.onload=()=>resolve();roomImage.onerror=()=>reject(new Error('Scene image unavailable'));
+          roomImage.src=scene.asset;
+        });
+      }
+    }
+    if(sequence!==loadSequence)return;
+    if(!roomImage.naturalWidth)throw new Error('Scene image unavailable');
+    loadedScene=scene.id;sceneReady=true;viewport.dataset.state='ready';viewport.setAttribute('aria-busy','false');
+    $('sceneLoading').hidden=true;placeEyes();
+    // Prefetch just the immediate next image to keep replay snappy.
+    preloadImage=new Image();preloadImage.src=G.sceneFor(G.nextRound(state.round)).asset;
+  }catch{
+    if(sequence!==loadSequence)return;
+    loadedScene=null;viewport.dataset.state='error';viewport.setAttribute('aria-busy','false');
+    $('sceneLoading').hidden=true;$('sceneRetry').hidden=false;
+  }
+}
 function start(round){
-  state={round,found:[]};persist();pointers.clear();gesture=null;viewport.classList.remove('dragging');
-  resetView();placeEyes();
+  state=G.startState(round);persist();resetView();showScene();
 }
 function point(e){const r=viewport.getBoundingClientRect();return{x:e.clientX-r.left,y:e.clientY-r.top}}
 function midpoint(a,b){return{x:(a.x+b.x)/2,y:(a.y+b.y)/2}}
@@ -67,7 +102,7 @@ function distance(a,b){return Math.hypot(a.x-b.x,a.y-b.y)}
 function zoom(scale,x,y){const {w,h}=getSize();view=G.zoomAt(view,scale,x,y,w,h);renderView()}
 function pan(dx,dy){const {w,h}=getSize();view=G.clampView({scale:view.scale,x:view.x+dx,y:view.y+dy},w,h);renderView()}
 viewport.addEventListener('pointerdown',e=>{
-  if(e.pointerType==='mouse'&&e.button!==0)return;
+  if(!sceneReady||(e.pointerType==='mouse'&&e.button!==0))return;
   e.preventDefault();
   const p=point(e);pointers.set(e.pointerId,p);
   try{viewport.setPointerCapture(e.pointerId)}catch{}
@@ -107,17 +142,19 @@ viewport.addEventListener('wheel',e=>{e.preventDefault();const p=point(e);zoom(v
 $('zoomIn').onclick=()=>{const {w,h}=getSize();zoom(view.scale*1.4,w/2,h/2)};
 $('zoomOut').onclick=()=>{const {w,h}=getSize();zoom(view.scale/1.4,w/2,h/2)};
 $('hint').onclick=()=>{
+  if(!sceneReady)return;
   const next=eyes.find(eye=>!state.found.includes(eye.id)&&eye.id===highlight)||eyes.find(eye=>!state.found.includes(eye.id));
   if(!next)return;
   targets.querySelector('.hint')?.classList.remove('hint');
   const {w,h}=getSize();view=G.focusSpot(view,next,w,h);renderView();highlight=next.id;
   targets.querySelector('[data-eye="'+next.id+'"]')?.classList.add('hint');
 };
-$('next').onclick=()=>start((state.round+1)%1000000);
+$('next').onclick=()=>{if(sceneReady&&state.found.length===G.COUNT)start(G.nextRound(state.round))};
+$('sceneRetry').onclick=()=>showScene();
 $('settings').onclick=()=>$('settingsDialog').showModal();
 $('close').onclick=()=>$('settingsDialog').close();
 $('reset').onclick=()=>{$('settingsDialog').close();start(0)};
 window.addEventListener('resize',resize);
-window.addEventListener('pageshow',e=>{if(!e.persisted)return;try{state=G.restore(localStorage.getItem(G.KEY))}catch{};resetView();placeEyes()});
+window.addEventListener('pageshow',e=>{if(!e.persisted)return;try{state=G.restore(localStorage.getItem(G.KEY))}catch{};persist();resetView();showScene()});
 new ResizeObserver(resize).observe(viewport);
-resetView();placeEyes();
+persist();resetView();showScene();
