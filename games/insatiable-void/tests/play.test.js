@@ -32,9 +32,10 @@ for(const id of Object.keys(Root.WORLDS))test(id+': asset readiness, bottom-only
   elements.steering.dispatch('pointerdown',{clientX:180,clientY:760});tick(12);
   assert.equal(read().x,initial.x,'touch alone must not move');
   elements.steering.dispatch('pointermove',{clientX:105,clientY:760});
-  tick(32);elements.steering.dispatch('pointerup',{clientX:105,clientY:760});
+  tick(32);elements.steering.dispatch('pointerup',{clientX:105,clientY:760});tick(30);
   assert.ok(read().eaten.includes(berry.id),'steering left did not collect berry');
   assert.ok(Number(elements.progress.attrs['aria-valuenow'])>=1);
+  assert.ok(Number(elements.growth.attrs['aria-valuenow'])>0);assert.ok(elements['growth-fill'].style.width!=='0%');
   const stopped=read();tick(30);assert.equal(read().x,stopped.x);assert.equal(read().y,stopped.y);
   elements.steering.dispatch('pointerdown',{clientX:150,clientY:755});
   elements.steering.dispatch('pointermove',{clientX:220,clientY:755});
