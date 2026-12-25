@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#382519">
+<title>Bubble &amp; Brew</title>
+<link rel="stylesheet" href="style.css">
+<script src="game.js" defer></script>
+<script src="play.js" defer></script>
+</head>
+<body>
+<main class="workbench" aria-label="Bubble and Brew">
+  <a class="control home" href="../../index.html" aria-label="Return to Cabinet"><img src="assets/home.webp" alt="" draggable="false"></a>
+  <button class="control gear" id="gear" type="button" aria-label="Settings"><img src="assets/gear.webp" alt="" draggable="false"></button>
+  <section id="toyArea" class="toy-area" aria-label="Press or swipe across the raised bubbles">
+    <div id="board" class="board"></div>
+  </section>
+  <button class="control flip" id="flip" type="button" aria-label="Flip toy to its other side"><img src="assets/flip.webp" alt="" draggable="false"></button>
+  <nav id="tray" class="toy-tray" aria-label="Choose a pop-it toy"></nav>
+</main>
+<dialog id="settings" aria-labelledby="heading">
+  <h2 id="heading">Bubble &amp; Brew</h2>
+  <button id="mute" type="button" aria-pressed="false">Sound on</button>
+  <button id="reset" type="button">Reset toys</button>
+  <button class="secondary" id="close" type="button">Return to play</button>
+</dialog>
+</body>
+</html>
