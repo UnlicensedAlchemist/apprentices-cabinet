@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#4c142e">
+<title>The Runestone Lockbox</title>
+<link rel="stylesheet" href="style.css">
+<script src="game.js" defer></script>
+<script src="play.js" defer></script>
+</head>
+<body>
+<main class="game" aria-label="The Runestone Lockbox">
+  <div class="scene">
+    <img class="backdrop" src="assets/lockbox.webp" alt="" draggable="false">
+    <div class="board" id="board" aria-label="Slide each jewel through its matching colored door">
+      <div class="grid" aria-hidden="true"></div>
+      <div class="gate-track blue" aria-hidden="true"></div>
+      <div class="gate-track green" aria-hidden="true"></div>
+      <div class="gate-track pink" aria-hidden="true"></div>
+      <div class="gate-track purple" aria-hidden="true"></div>
+      <img class="gate blue" src="assets/gate-blue.webp" alt="Blue star exit" draggable="false">
+      <img class="gate green" src="assets/gate-green.webp" alt="Green leaf exit" draggable="false">
+      <img class="gate pink" src="assets/gate-pink.webp" alt="Pink heart exit" draggable="false">
+      <img class="gate purple" src="assets/gate-purple.webp" alt="Purple moon exit" draggable="false">
+      <div class="pieces" id="pieces"></div>
+    </div>
+  </div>
+  <header class="hud">
+    <a href="../../index.html" class="control art" aria-label="Return to Cabinet"><img src="assets/home.webp" alt="" draggable="false"></a>
+    <button id="gear" class="control art" type="button" aria-label="Settings"><img src="assets/gear.webp" alt="" draggable="false"></button>
+  </header>
+  <footer class="hud bottom">
+    <button id="undo" class="control art" type="button" aria-label="Undo last slide"><img src="assets/undo.webp" alt="" draggable="false"></button>
+    <button id="hint" class="control art" type="button" aria-label="Show a helpful slide; press again to make it"><img src="assets/hint.webp" alt="" draggable="false"></button>
+  </footer>
+  <div class="completion" id="completion" hidden>
+    <div class="complete-panel">
+      <div class="celebration" aria-hidden="true"><span>✦</span><img src="assets/stone-blue-square.webp" alt=""><span>✦</span></div>
+      <span class="check" aria-label="Puzzle complete">✓</span>
+      <button id="next" class="control metal next" type="button" aria-label="Next puzzle">➜</button>
+    </div>
+  </div>
+  <span id="status" class="sr-only" aria-live="polite"></span>
+</main>
+<dialog id="settings" aria-labelledby="heading">
+  <h2 id="heading">The Runestone Lockbox</h2>
+  <button id="restart" type="button">Restart this puzzle</button>
+  <button id="reset" type="button">Start over from the first puzzle</button>
+  <button id="close" class="secondary" type="button">Return to game</button>
+</dialog>
+</body>
+</html>
