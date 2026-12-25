@@ -1,5 +1,14 @@
 'use strict';
-const G=window.InsatiableVoid,$=id=>document.getElementById(id),field=$('field'),ctx=field.getContext('2d'),steer=$('steering'),stick=$('thumbstick'),knob=$('knob');
+const root=window.InsatiableVoid,$=id=>document.getElementById(id);
+const chosen=new URLSearchParams(window.location.search).get('world');
+if(chosen&&Object.hasOwn(root.WORLDS,chosen)){
+const G=root.forWorld(chosen),field=$('field'),ctx=field.getContext('2d'),steer=$('steering'),stick=$('thumbstick'),knob=$('knob');
+$('world-picker').hidden=true;$('game').hidden=false;
+$('scene').setAttribute('aria-label',G.world.title);$('scene').style.background=G.world.palette;
+$('progress').setAttribute('aria-label',G.world.title+' collected');
+$('loading').setAttribute('aria-label','Loading '+G.world.title);
+$('check').setAttribute('aria-label',G.world.title+' cleared');
+G.world.icons.forEach((name,i)=>{$('icon-'+i).src=G.asset(name)});
 let state;try{state=G.restore(localStorage.getItem(G.KEY))}catch{state=G.fresh()}
 let items=[],eatenSet=new Set(),mass=0,displayRadius=G.START_RADIUS;
 let vw=1,vh=1,dpr=1,view=G.camera(vw,vh,state.x,state.y);
@@ -13,7 +22,7 @@ function updateStatus(){
   const count=state.eaten.length;
   $('progress').setAttribute('aria-valuemax',String(G.TOTAL));$('progress').setAttribute('aria-valuenow',String(count));
   $('fill').style.width=count/G.TOTAL*100+'%';
-  $('status').textContent=G.complete(state)?'Orchard cleared':count+' of '+G.TOTAL+' objects collected';
+  $('status').textContent=G.complete(state)?G.world.title+' cleared':count+' of '+G.TOTAL+' objects collected';
   $('mute').textContent=state.muted?'Sound off':'Sound on';$('mute').setAttribute('aria-pressed',String(state.muted));
 }
 function resetSession(){
@@ -32,7 +41,7 @@ function picture(name,src){return new Promise((resolve,reject)=>{
 async function load(){
   ready=false;$('loading').hidden=false;$('retry').hidden=true;clearInput();
   try{
-    const entries=await Promise.all([picture('orchard','assets/orchard.webp'),...Object.keys(G.TYPES).map(type=>picture(type,'assets/'+type+'.webp'))]);
+    const entries=await Promise.all([picture('board',G.background),...Object.keys(G.TYPES).map(type=>picture(type,G.asset(type)))]);
     images=Object.fromEntries(entries);ready=true;$('loading').hidden=true;resetSession();resize();schedule();
   }catch{$('loading').hidden=true;$('retry').hidden=false}
 }
@@ -43,7 +52,12 @@ function sprite(p,x=p.x,y=p.y,scale=1,angle=0,opacity=1,shadow=true){
   if(shadow&&p.type!=='portal'){
     ctx.fillStyle='rgba(52,66,24,.17)';ctx.beginPath();ctx.ellipse(0,p.h*.29*scale,p.w*.35*scale,Math.max(2,p.h*.11*scale),0,0,Math.PI*2);ctx.fill();
   }
-  ctx.drawImage(image,-p.w*scale/2,-p.h*scale/2,p.w*scale,p.h*scale);ctx.restore();
+  let w=p.w,h=p.h;
+  if(G.id!=='orchard'&&image.naturalWidth&&image.naturalHeight){
+    const fit=Math.min(w/image.naturalWidth,h/image.naturalHeight);
+    w=image.naturalWidth*fit;h=image.naturalHeight*fit;
+  }
+  ctx.drawImage(image,-w*scale/2,-h*scale/2,w*scale,h*scale);ctx.restore();
 }
 function draw(now){
   if(!ready)return;
@@ -56,10 +70,10 @@ function draw(now){
     const x=ix*G.W,y=iy*G.H;
     if(x+G.W<=view.x||x>=view.x+view.width||y+G.H<=view.y||y>=view.y+view.height)continue;
     ctx.save();ctx.translate(x+(ix?G.W:0),y+(iy?G.H:0));ctx.scale(ix?-1:1,iy?-1:1);
-    ctx.drawImage(images.orchard,0,0,G.W,G.H);ctx.restore();
-    if(ix||iy){ctx.fillStyle='rgba(47,65,30,.22)';ctx.fillRect(x,y,G.W,G.H)}
+    ctx.drawImage(images.board,0,0,G.W,G.H);ctx.restore();
+    if(ix||iy){ctx.fillStyle=G.world.edge;ctx.fillRect(x,y,G.W,G.H)}
   }
-  ctx.strokeStyle='rgba(99,80,37,.48)';ctx.lineWidth=4;ctx.strokeRect(0,0,G.W,G.H);
+  ctx.strokeStyle=G.world.border;ctx.lineWidth=4;ctx.strokeRect(0,0,G.W,G.H);
   // A subtle expansion follows each successful meal. The approved portal
   // illustration is untouched; only a gentle halo is animated separately.
   const r=displayRadius,w=r*2.28,h=w*213/337;
@@ -176,3 +190,5 @@ window.addEventListener('pagehide',()=>{clearInput();save()});
 window.addEventListener('pageshow',e=>{if(!e.persisted)return;try{state=G.restore(localStorage.getItem(G.KEY))}catch{};if(ready)resetSession();last=0;schedule()});
 window.addEventListener('resize',resize);new ResizeObserver(resize).observe(field);
 resetSession();resize();load();
+
+}
