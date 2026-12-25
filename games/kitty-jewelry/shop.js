@@ -2,7 +2,18 @@
 const {GEMS,KEY,orderFor,counts,matches,init,restore,place,remove,advance}=KittyJewelry;
 const $=id=>document.getElementById(id), asset=name=>'assets/'+name+'.webp';
 let state;try{state=restore(localStorage.getItem(KEY))}catch{state=init()}
-let drag=null,completed=false;
+let drag=null,completed=false,greeting=false,greetingTimer=null;
+// All art is cropped from approved sprites. Ratios and aperture coordinates match those crops.
+const MOUNTS={
+ empty:[142/240,.50,.63,.77,.53],
+ diamond:[165/240,.50,.63,.76,.53],
+ emerald:[135/240,.49,.63,.78,.55],
+ ruby:[148/240,.50,.63,.78,.54],
+ sapphire:[141/240,.50,.60,.83,.56],
+ amethyst:[163/240,.51,.62,.83,.55],
+ citrine:[171/240,.50,.62,.82,.56]
+};
+const chainArt=new Image();chainArt.onload=()=>renderChain();chainArt.src=asset('chain-links');
 const sayStatus=s=>$('status').textContent=s;
 function persist(){try{localStorage.setItem(KEY,JSON.stringify(state))}catch{}}
 function gemImage(g){const el=document.createElement('img');el.src=asset(g);el.alt='';el.draggable=false;return el}
@@ -39,23 +50,36 @@ function renderOrder(){
    row.append(number,img,tally);root.append(row);
  }
 }
-function chainPoint(t,front,far=false){
- // The unfinished necklace lies in a relaxed loop on the cat's back.
- // On the front, the ends tuck into the ruff and the same settings follow the chest.
+function chainPoint(t,front){
+ // The visible part of the necklace lies across the ruff on both poses.
+ // Ends tuck into the fur; there is no floating second strand.
  const bow=4*t*(1-t);
- return front?[.17+.52*t,.36+.012*t+.105*bow]:
-   [.18+.43*t,.455+.025*t+(far?-.082:.105)*bow];
+ return front?[.17+.51*t,.44-.012*t+.065*bow]:
+   [.20+.53*t,.33+.015*t+.075*bow];
 }
-function drawStrand(ctx,points,w,far=false){
- ctx.lineCap='round';ctx.lineJoin='round';
- ctx.beginPath();points.forEach((p,i)=>i?ctx.lineTo(...p):ctx.moveTo(...p));
- ctx.lineWidth=Math.max(1.5,w*.008);ctx.strokeStyle='#60401e';ctx.stroke();
- ctx.lineWidth=Math.max(.85,w*.0045);ctx.strokeStyle=far?'#b68a4b':'#d7a65a';ctx.stroke();
- // Overlapping oval links have a dark rim and a fine warm highlight.
- for(let i=1;i<points.length-1;i++){
-   const [x,y]=points[i],a=Math.atan2(points[i+1][1]-points[i-1][1],points[i+1][0]-points[i-1][0]);
-   ctx.beginPath();ctx.ellipse(x,y,Math.max(.9,w*(far?.008:.009)),Math.max(.55,w*(far?.003:.0037)),a+(i%2?.22:-.22),0,Math.PI*2);
-   ctx.lineWidth=Math.max(.65,w*.0028);ctx.strokeStyle=far?'#c99b58':i%2?'#f6d58d':'#bd8538';ctx.stroke();
+function drawStrand(ctx,w,h,front){
+ const points=Array.from({length:81},(_,i)=>{
+   const [x,y]=chainPoint(i/80,front);return {x:x*w,y:y*h,d:0};
+ });
+ for(let i=1;i<points.length;i++)points[i].d=points[i-1].d+Math.hypot(points[i].x-points[i-1].x,points[i].y-points[i-1].y);
+ const length=points[points.length-1].d;
+ // A fallback only while the painted chain sprite loads.
+ if(!chainArt.complete||!chainArt.naturalWidth){
+   ctx.lineCap='round';ctx.beginPath();points.forEach((q,i)=>i?ctx.lineTo(q.x,q.y):ctx.moveTo(q.x,q.y));
+   ctx.lineWidth=Math.max(1.5,w*.008);ctx.strokeStyle='#d7a65a';ctx.stroke();return;
+ }
+ const target=w*.056,count=Math.max(1,Math.ceil(length/(target*.84))),step=length/count;
+ let k=1;
+ for(let i=0;i<count;i++){
+   const d=(i+.5)*step;
+   while(k<points.length-1&&points[k].d<d)k++;
+   const a=points[k-1],b=points[k],f=(d-a.d)/Math.max(.0001,b.d-a.d);
+   const x=a.x+(b.x-a.x)*f,y=a.y+(b.y-a.y)*f;
+   const width=step*1.12,height=width*chainArt.naturalHeight/chainArt.naturalWidth;
+   ctx.save();ctx.translate(x,y);ctx.rotate(Math.atan2(b.y-a.y,b.x-a.x));
+   // End links gently disappear into the fur.
+   ctx.globalAlpha=count===1?1:i===0||i===count-1?.78:1;
+   ctx.drawImage(chainArt,-width/2,-height/2,width,height);ctx.restore();
  }
 }
 function renderChain(){
@@ -63,33 +87,46 @@ function renderChain(){
  if(!rect.width||!rect.height)return;
  const ratio=Math.min(2,window.devicePixelRatio||1);
  canvas.width=Math.ceil(rect.width*ratio);canvas.height=Math.ceil(rect.height*ratio);
- const ctx=canvas.getContext('2d');ctx.scale(ratio,ratio);
- const w=rect.width,h=rect.height,front=completed;
- const strand=far=>Array.from({length:29},(_,i)=>{const [x,y]=chainPoint(i/28,front,far);return [x*w,y*h]});
- if(!front)drawStrand(ctx,strand(true),w,true);
- drawStrand(ctx,strand(false),w);
- const n=state.slots.length,span=front?.52:.43;
- const start=n===1?.5:.12,end=n===1?.5:.88;
- const gemSize=Math.min(w*.079,w*span*.80/Math.max(2,n));
- // The measured paint size is distinct from the touch target. Keep neighboring hit areas separate.
- const neighborSpacing=n===1?w*.19:w*span*(end-start)/(n-1)*.98;
- const hitSize=Math.max(gemSize,Math.min(Math.max(44,gemSize*1.28),neighborSpacing));
+ const ctx=canvas.getContext('2d');if(!ctx)return;ctx.scale(ratio,ratio);
+ if(greeting)return;
+ const w=rect.width,h=rect.height,front=completed,n=state.slots.length;
+ drawStrand(ctx,w,h,front);
+ const span=front?.51:.53,start=n===1?.5:.07,end=n===1?.5:.93;
+ const neighborSpacing=n===1?w*.22:w*span*(end-start)/(n-1);
+ // All mounts share one painted height; the widest cut determines the spacing cap.
+ const mountHeight=Math.min(w*.145,neighborSpacing*.86/.72);
+ const hitSize=Math.min(Math.max(44,mountHeight*.92),neighborSpacing*.98);
  [...$('slots').children].forEach((el,i)=>{
-   const t=n===1?.5:start+(end-start)*i/(n-1);
-   const [x,y]=chainPoint(t,front),yy=y*h+gemSize*.58;
+   const t=n===1?.5:start+(end-start)*i/(n-1),[x,y]=chainPoint(t,front);
+   const [aspect,gx,gy,gw,gh]=MOUNTS[state.slots[i]||'empty'];
+   const mountWidth=mountHeight*aspect,yy=y*h+mountHeight*.59;
    el.style.left=x*100+'%';el.style.top=yy/h*100+'%';
-   el.style.setProperty('--gem-size',gemSize+'px');el.style.setProperty('--slot-hit',hitSize+'px');
-   // Small gold bail joins the pronged basket to a chain link.
-   ctx.beginPath();ctx.ellipse(x*w,y*h+gemSize*.045,Math.max(.9,gemSize*.075),Math.max(1.3,gemSize*.10),0,0,Math.PI*2);
-   ctx.lineWidth=Math.max(.8,w*.0025);ctx.strokeStyle='#f3d18a';ctx.stroke();
+   el.style.setProperty('--mount-height',mountHeight+'px');
+   el.style.setProperty('--mount-width',mountWidth+'px');
+   el.style.setProperty('--slot-hit',Math.max(mountWidth,hitSize)+'px');
+   el.style.setProperty('--stone-x',gx*100+'%');el.style.setProperty('--stone-y',gy*100+'%');
+   el.style.setProperty('--stone-w',gw*100+'%');el.style.setProperty('--stone-h',gh*100+'%');
  });
+}
+function finishGreeting(){
+ if(greetingTimer!==null){window.clearTimeout(greetingTimer);greetingTimer=null}
+ if(greeting){greeting=false;render()}
+}
+function startGreeting(){
+ if(greetingTimer!==null){window.clearTimeout(greetingTimer);greetingTimer=null}
+ // Purely decorative, never blocks a move; existing progress skips the greeting.
+ greeting=state.slots.every(g=>g===null);
+ render();
+ if(greeting)greetingTimer=window.setTimeout(finishGreeting,650);
 }
 function render({reward=false}={}){
  const was=completed;completed=matches(orderFor(state.index),state.slots);
  $('shop').classList.toggle('completed',completed);
  $('pose').classList.toggle('front',completed);
- $('cat').src=asset(completed?'cat-front':'cat-side');
- $('cat').alt=completed?'Happy cat showing the finished necklace':'Cat waiting for jewels on its back';
+ $('pose').classList.toggle('back',!completed&&!greeting);
+ $('necklace').hidden=greeting;
+ $('cat').src=asset(completed?'cat-front':greeting?'cat-side':'cat-back');
+ $('cat').alt=completed?'Happy cat showing the finished necklace':greeting?'Cat greeting its jeweler':'Cat turned around, waiting for jewels on its back';
  $('thanks').hidden=!completed;$('next').hidden=!completed;
  $('voice').setAttribute('aria-label',completed?'Hear the cat thank you':'Read customer order');
  renderOrder();const used=counts(state.slots),order=orderFor(state.index),root=$('slots');root.replaceChildren();
@@ -99,8 +136,8 @@ function render({reward=false}={}){
    b.disabled=completed;b.setAttribute('aria-label',g?'Remove '+g:'Empty necklace setting '+(i+1));
    b.dataset.slot=i;
    const mount=document.createElement('span');mount.className='mount';mount.setAttribute('aria-hidden','true');
-   if(g)mount.append(gemImage(g));
-   for(let p=0;p<4;p++){const prong=document.createElement('i');prong.className='prong';mount.append(prong)}
+   if(g){const gem=gemImage(g);gem.className='mounted-gem';mount.append(gem)}
+   const frame=gemImage('mount-'+(g||'empty'));frame.className='mount-art';mount.append(frame);
    b.append(mount);
    b.onclick=()=>{if(remove(state,i)){persist();render();sayStatus('Jewel returned to the tray.')}};
    root.append(b);
@@ -110,6 +147,7 @@ function render({reward=false}={}){
  if(reward&&completed&&!was){sayStatus('Thank you for giving me my diamonds!');thank()}
 }
 function addGem(g,i){
+ finishGreeting();
  if(place(state,g,i)){persist();render({reward:true});
    if(!completed){
      const order=orderFor(state.index),used=counts(state.slots);
@@ -132,6 +170,7 @@ for(const g of GEMS){
  const b=document.createElement('button');b.className='gem-button';b.type='button';b.dataset.gem=g;b.setAttribute('aria-label','Add '+g);b.append(gemImage(g));
  b.addEventListener('pointerdown',e=>{
    if(completed||drag||e.button!==0)return;
+   finishGreeting();
    drag={id:e.pointerId,gem:g,x:e.clientX,y:e.clientY,moved:false};
    b.setPointerCapture(e.pointerId);
  });
@@ -159,7 +198,7 @@ for(const g of GEMS){
  $('tray').append(b);
 }
 $('next').onclick=()=>{
- if(!completed)return;cancelVoice();state=advance(state);persist();render();sayStatus('A new customer is ready.');readOrder();
+ if(!completed)return;cancelVoice();state=advance(state);persist();startGreeting();sayStatus('A new customer is ready.');readOrder();
 };
 $('voice').onclick=readOrder;
 function settingsMenu(){ $('choices').hidden=false;$('confirmation').hidden=true;$('sound').textContent=state.muted?'Sound: Off — Turn on':'Sound: On — Turn off'}
@@ -168,10 +207,10 @@ $('close').onclick=()=>$('settings').close();
 $('sound').onclick=()=>{state.muted=!state.muted;if(state.muted)cancelVoice();persist();settingsMenu()};
 $('reset').onclick=()=>{$('choices').hidden=true;$('confirmation').hidden=false;$('cancel').focus()};
 $('cancel').onclick=()=>{settingsMenu();$('reset').focus()};
-$('confirm').onclick=()=>{cancelVoice();state=init(0,state.muted);persist();render();$('settings').close();sayStatus('The first customer is ready.')};
+$('confirm').onclick=()=>{cancelVoice();state=init(0,state.muted);persist();startGreeting();$('settings').close();sayStatus('The first customer is ready.')};
 $('settings').addEventListener('close',()=>{$('gear').focus()});
 window.addEventListener('pagehide',()=>{clearDrag();cancelVoice()});
-window.addEventListener('pageshow',e=>{if(e.persisted){try{state=restore(localStorage.getItem(KEY))}catch{};render()}});
+window.addEventListener('pageshow',e=>{if(e.persisted){finishGreeting();try{state=restore(localStorage.getItem(KEY))}catch{};render()}});
 window.addEventListener('resize',renderChain);
 if(typeof ResizeObserver!=='undefined')new ResizeObserver(renderChain).observe($('pose'));
-render();
+startGreeting();

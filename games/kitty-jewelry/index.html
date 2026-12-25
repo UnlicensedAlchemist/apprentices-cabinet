@@ -5,6 +5,9 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#39251e">
 <title>Kitty Jewelry Shop · The Apprentice’s Cabinet</title>
+<link rel="preload" as="image" href="assets/cat-back.webp">
+<link rel="preload" as="image" href="assets/cat-front.webp">
+<link rel="preload" as="image" href="assets/chain-links.webp">
 <style>
 *{box-sizing:border-box}
 :root{color-scheme:light;font-family:Georgia,serif;background:#302018;color:#472916}
@@ -36,23 +39,17 @@ img{display:block;user-select:none;-webkit-user-drag:none;pointer-events:none}
 .cat-area{position:absolute;left:18%;width:49%;top:6%;height:67%;display:grid;place-items:center;z-index:2;isolation:isolate}
 .cushion{position:absolute;bottom:0;width:95%;height:36%;object-fit:fill;filter:drop-shadow(0 5px 5px #1d0e0caa)}
 .cat-pose{position:absolute;bottom:12%;height:91%;aspect-ratio:440/374;width:auto;max-width:100%;filter:drop-shadow(0 3px 3px #21110da0)}
-.cat-pose.front{aspect-ratio:335/390;height:93%;max-width:90%}
+.cat-pose.front{aspect-ratio:335/390;height:93%;max-width:90%}.cat-pose.back{aspect-ratio:488/680;height:93%;max-width:90%}
 .cat-image{width:100%;height:100%;object-fit:contain}
 .necklace{position:absolute;inset:0;pointer-events:none}
 .chain{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
-/* The button is a generous invisible hit area; only the smaller jeweler's mount is painted. */
-.setting{position:absolute;transform:translate(-50%,-50%);width:var(--slot-hit);aspect-ratio:1;border:0;border-radius:50%;background:none;padding:0;pointer-events:auto;display:grid;place-items:center;touch-action:manipulation}
-.mount{position:relative;min-width:0;min-height:0;width:var(--gem-size);aspect-ratio:1;display:grid;place-items:center;border-radius:50%;border:clamp(1px,.14cqw,2.5px) solid #dca84e;background:radial-gradient(circle at 48% 42%,#5f4430 0%,#7e5a36 39%,#9c6b32 56%,#edc477 68%,#70451f 87%);box-shadow:0 1px 2px #281408aa,inset 0 0 0 1px #ffe5a96b;pointer-events:none}
-.mount::before{content:'';position:absolute;inset:17%;border-radius:50%;border:1px solid #c08b45;box-shadow:inset 0 1px 2px #39200f99;pointer-events:none}
-.mount img{position:absolute;inset:10%;width:80%;height:80%;object-fit:contain;filter:drop-shadow(0 1px 1px #201310)}
-.prong{position:absolute;width:18%;height:29%;border-radius:48%;background:linear-gradient(90deg,#9e641f,#f8d991 40%,#bd7627 85%);border:1px solid #87531f;box-shadow:0 1px 1px #40240b70;z-index:1;pointer-events:none}
-.prong:nth-of-type(1){top:3%;left:12%;transform:rotate(-37deg)}
-.prong:nth-of-type(2){top:3%;right:12%;transform:rotate(37deg)}
-.prong:nth-of-type(3){bottom:3%;left:12%;transform:rotate(37deg)}
-.prong:nth-of-type(4){bottom:3%;right:12%;transform:rotate(-37deg)}
-.setting.attention .mount{box-shadow:0 0 0 2px #ffbc74,0 0 10px #ffe2b1}
+/* Painted mounts are independent from the forgiving invisible button. */
+.setting{position:absolute;transform:translate(-50%,-50%);width:var(--slot-hit);aspect-ratio:1;border:0;border-radius:50%;background:none;padding:0;pointer-events:auto;touch-action:manipulation}
+.mount{position:absolute;left:50%;top:50%;transform:translate(-50%,-62%);width:var(--mount-width);height:var(--mount-height);pointer-events:none;filter:drop-shadow(0 1px 1px #2b180b90)}
+.mount-art{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;z-index:2}
+.mounted-gem{position:absolute;left:var(--stone-x);top:var(--stone-y);width:var(--stone-w);height:var(--stone-h);transform:translate(-50%,-50%);object-fit:contain;z-index:1}
+.setting.attention .mount{filter:drop-shadow(0 0 4px #ffbc74) drop-shadow(0 0 1px #ffdeaa)}
 .completed .setting{pointer-events:none;cursor:default}
-.completed .mount img{filter:drop-shadow(0 1px 2px #ba803e)}
 .tray{position:absolute;left:4%;bottom:4%;width:78%;height:21.5%;background:url('assets/tray.webp') center/100% 100% no-repeat;display:grid;grid-template-columns:repeat(6,1fr);gap:.6%;padding:1.25% 1.1% 1.5%;z-index:4;filter:drop-shadow(0 4px 4px #160c09b0)}
 .gem-button{min-width:0;width:100%;height:100%;border:0;background:none;padding:8%;display:grid;place-items:center;touch-action:none;border-radius:10px}
 .gem-button img{width:90%;height:90%;max-height:100%;object-fit:contain;filter:drop-shadow(0 3px 3px #160c0990)}
