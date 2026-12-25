@@ -16,13 +16,19 @@ test('walls, collisions and same-color aligned exits enforce the actual geometry
   const p=stone(0,'blue',2,2,true);const r=G.step([p],0,'right');assert.equal(r.piece.x,3);assert.equal(r.piece.h,2);
 });
 test('2,000 generated boards are deterministic, valid, and have complete proof solutions',()=>{
-  const count=new Set();
+  const count=new Set(),layouts=new Set();
   for(let n=0;n<2000;n++){
     const s=G.fresh(n);assert.ok(G.validBoard(s.board));assert.ok(G.verified(s.board,s.plan),'no solution for '+n);
     assert.deepEqual(s,G.fresh(n));count.add(s.board.length);
-    if(n<3)assert.ok(s.board.every(p=>p.w===1&&p.h===1));
+    assert.equal(s.board.length,G.stoneCount(n));
+    assert.ok(s.board.filter(p=>p.w+p.h===3).length>=6);
+    assert.ok(G.COLORS.every(color=>s.board.filter(p=>p.color===color).length>=2));
+    assert.ok(s.board.filter(p=>G.matchesGate(p,G.GATES[p.color].dir)).length<=(n===0?0:2));
+    assert.ok(s.board.filter(p=>!G.soloPath(s.board,p.id)).length>=3);
+    layouts.add(JSON.stringify(s.board));
   }
-  assert.deepEqual([...count].sort(),[2,3,4,5,6,7]);
+  assert.deepEqual([...count].sort((a,b)=>a-b),[12,13,14]);
+  assert.ok(layouts.size>1900,'too many repeated fallback puzzles');
 });
 test('detours and out-of-order exits preserve guaranteed solutions and hint reachability',()=>{
   let seed=7954;
@@ -42,8 +48,11 @@ test('detours and out-of-order exits preserve guaranteed solutions and hint reac
   }
 });
 test('unlimited undo snapshots restore complete moves, including a removed stone; save validation works',()=>{
-  let s=G.fresh(0),before=G.snap(s);G.action(s,0,'left');G.action(s,0,'left');G.action(s,0,'left');
-  G.remember(s,before);assert.equal(s.board.length,1);
+  let s=G.fresh(0),before=G.snap(s);
+  const path=s.board.map(p=>G.soloPath(s.board,p.id)).find(Boolean);
+  assert.ok(path);
+  for(const m of path)assert.ok(G.action(s,m.id,m.dir));
+  G.remember(s,before);assert.equal(s.board.length,11);
   assert.equal(G.undo(s),true);assert.deepEqual(s.board,before.board);assert.deepEqual(s.plan,before.plan);assert.equal(G.undo(s),false);
   for(let n=0;n<45;n++){const m=G.hint(s);if(!m)break;const prev=G.snap(s);G.action(s,m.id,m.dir);G.remember(s,prev)}
   assert.deepEqual(G.restore(JSON.stringify(s)),s);while(s.history.length)assert.ok(G.undo(s));
@@ -56,4 +65,17 @@ test('all approved long/square stones and exit artwork exist and are valid WebP 
       const b=fs.readFileSync(path.join(__dirname,'..','assets',name+'.webp'));assert.equal(b.subarray(0,4).toString(),'RIFF');assert.equal(b.subarray(8,12).toString(),'WEBP');
     }
   }
+});
+
+test('legacy sparse saves start the new dense board immediately without losing completed level number',()=>{
+  const two=[stone(0,'green',2,2),stone(1,'blue',2,4)];
+  const moves=[...Array(3).fill({id:0,dir:'left'}),...Array(5).fill({id:1,dir:'up'})];
+  assert.ok(G.verified(two,moves));
+  const migrated=G.restore({level:0,board:two,plan:moves,history:[]});
+  assert.equal(migrated.version,G.VERSION);assert.equal(migrated.board.length,12);
+  assert.deepEqual(migrated,G.fresh(0));
+  const completed=G.restore({level:3,board:[],plan:[],history:[]});
+  assert.equal(completed.level,3);assert.equal(completed.board.length,0);
+  assert.equal(G.next(completed).level,4);assert.equal(G.next(completed).board.length,13);
+  assert.deepEqual(G.restore(JSON.stringify(migrated)),migrated);
 });

@@ -108,4 +108,4 @@ $('restart').onclick=()=>{state=G.fresh(state.level);save();$('settings').close(
 $('reset').onclick=()=>{state=G.fresh();save();$('settings').close();renderBoard()};
 $('close').onclick=()=>$('settings').close();
 window.addEventListener('pageshow',e=>{if(!e.persisted)return;try{state=G.restore(localStorage.getItem(G.KEY))}catch{};renderBoard()});
-renderBoard();
+save();renderBoard();

@@ -3,7 +3,7 @@
   const api=factory();if(typeof module==='object'&&module.exports)module.exports=api;else root.RunestoneLockbox=api;
 })(typeof globalThis!=='undefined'?globalThis:this,()=>{
   'use strict';
-  const SIZE=6,KEY='runestoneLockboxV1';
+  const SIZE=6,KEY='runestoneLockboxV1',VERSION=2,MAX_STONES=14;
   const DIR={left:[-1,0],right:[1,0],up:[0,-1],down:[0,1]};
   const OPP={left:'right',right:'left',up:'down',down:'up'};
   const GATES={
@@ -26,7 +26,7 @@
     return p.x+p.w===SIZE&&p.y===g.lane&&p.h===1;
   }
   function validBoard(board){
-    if(!Array.isArray(board)||board.length>9)return false;
+    if(!Array.isArray(board)||board.length>MAX_STONES)return false;
     const ids=new Set();
     for(const p of board){
       if(!p||!Number.isInteger(p.id)||ids.has(p.id)||!COLORS.includes(p.color)||![p.x,p.y,p.w,p.h].every(Number.isInteger))return false;
@@ -82,23 +82,19 @@
     for(const p of board){const path=soloPath(board,p.id);if(path&&(!best||path.length<best.length))best=path;}
     return best;
   }
-  function generate(level=0){
-    level=validLevel(level);
-    if(level===0){
-      const board=[{id:0,color:'green',w:1,h:1,x:2,y:2},{id:1,color:'blue',w:1,h:1,x:2,y:4}];
-      return {board,plan:[{id:0,dir:'left'},{id:0,dir:'left'},{id:0,dir:'left'},...Array.from({length:5},()=>({id:1,dir:'up'}))]};
-    }
-    const random=rng(level*941+37),target=Math.min(7,2+Math.floor((level+1)/2));
+  // 12 stones immediately; gradually reach 14 without shrinking touch targets.
+  const stoneCount=level=>Math.min(MAX_STONES,12+Math.floor(validLevel(level)/4));
+  function generateAttempt(level,attempt=0){
+    const random=rng(level*941+37+attempt*3623),target=stoneCount(level);
     let board=[],plan=[];
     // Build puzzle in reverse. Insert from a legal exit and make reversible
     // internal moves; the inverse actions and that exit are a proof of solution.
     for(let id=0;id<target;id++){
       let candidates=[];
-      const preferred=COLORS[(id+level)%COLORS.length],colors=[preferred,...COLORS.filter(c=>c!==preferred)];
+      const preferred=COLORS[(id+level+attempt)%COLORS.length],colors=[preferred,...COLORS.filter(c=>c!==preferred)].sort((a,b)=>board.filter(p=>p.color===a).length-board.filter(p=>p.color===b).length);
       for(const color of colors){
-        const wantLong=level>=3&&random()<Math.min(.68,.24+level*.028);
+        const wantLong=(id+level+attempt)%3!==2;
         for(const long of wantLong?[true,false]:[false,true]){
-          if(long&&level<3)continue;
           const p=atGate(color,long,id);
           if(!board.some(other=>overlaps(p,other)))candidates.push(p);
         }
@@ -117,7 +113,7 @@
       if(!candidates.length)break;
       const p=candidates[0];board=[...board,p];plan.unshift({id,dir:GATES[p.color].dir});
       let last=null;
-      const steps=level<3?2+id:4+Math.min(5,Math.floor(level/3))+Math.floor(random()*3);
+      const steps=6+Math.min(4,Math.floor(level/4))+Math.floor(random()*4);
       for(let k=0;k<steps;k++){
         const legal=[];
         for(const dir of Object.keys(DIR)){
@@ -134,8 +130,34 @@
     }
     return {board,plan};
   }
+  function difficulty(board){
+    const long=board.filter(p=>p.w+p.h===3).length;
+    const blocked=board.filter(p=>!soloPath(board,p.id)).length;
+    const ready=board.filter(p=>matchesGate(p,GATES[p.color].dir)).length;
+    return {long,blocked,ready,colors:new Set(board.map(p=>p.color)).size};
+  }
+  function qualifies(board,expected,opening=false){
+    if(board.length!==expected||board.filter(p=>p.w+p.h===3).length<6||
+       COLORS.some(color=>board.filter(p=>p.color===color).length<2)||
+       board.filter(p=>matchesGate(p,GATES[p.color].dir)).length>(opening?0:2))return false;
+    let blocked=0;
+    for(const p of board)if(!soloPath(board,p.id)&&++blocked>=3)return true;
+    return false;
+  }
+  function generate(level=0){
+    level=validLevel(level);
+    const target=stoneCount(level);
+    for(let attempt=0;attempt<64;attempt++){
+      const result=generateAttempt(level,attempt);
+      if(qualifies(result.board,target,level===0))return result;
+    }
+    // The validated, deterministic fallback uses the same dense layout rules,
+    // preserving a full-size puzzle if an unusual random seed packs poorly.
+    const fallback={12:[0,50],13:[4,0],14:[8,6]}[target];
+    return generateAttempt(...fallback);
+  }
   function fresh(level=0){
-    level=validLevel(level);const {board,plan}=generate(level);return {level,board,plan,history:[]};
+    level=validLevel(level);const {board,plan}=generate(level);return {version:VERSION,level,board,plan,history:[]};
   }
   function snap(state){return {board:cloneBoard(state.board),plan:clonePlan(state.plan)}}
   // Every detour is reversible; if a player exits a different stone first,
@@ -158,10 +180,16 @@
     let raw;try{raw=typeof input==='string'?JSON.parse(input):input}catch{}
     const level=validLevel(raw?.level);
     if(!raw||!verified(raw.board,raw.plan))return fresh(level);
+    // The original two-stone opening is intentionally replaced on return.
+    // Preserve completed levels; restart only the current legacy sparse board.
+    if(raw.version!==VERSION){
+      if(raw.board.length)return fresh(level);
+      return {version:VERSION,level,board:[],plan:[],history:[]};
+    }
     // Undo snapshots also carry a proof; disregard malformed saved entries.
     const history=Array.isArray(raw.history)?raw.history.filter(s=>s&&verified(s.board,s.plan)).map(s=>({board:cloneBoard(s.board),plan:clonePlan(s.plan)})):[];
-    return {level,board:cloneBoard(raw.board),plan:clonePlan(raw.plan),history};
+    return {version:VERSION,level,board:cloneBoard(raw.board),plan:clonePlan(raw.plan),history};
   }
   function next(state){return fresh((state.level+1)%MAX_LEVEL)}
-  return {SIZE,KEY,DIR,OPP,GATES,COLORS,dims,validBoard,matchesGate,step,verified,generate,fresh,snap,action,remember,undo,hint,restore,next,soloPath};
+  return {SIZE,KEY,VERSION,MAX_STONES,stoneCount,difficulty,DIR,OPP,GATES,COLORS,dims,validBoard,matchesGate,step,verified,generate,fresh,snap,action,remember,undo,hint,restore,next,soloPath};
 });
