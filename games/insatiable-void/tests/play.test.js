@@ -10,7 +10,7 @@ for(const id of Object.keys(Root.WORLDS))test(id+': asset readiness, bottom-only
   });
   class Element{
     constructor(id){this.id=id;this.style={};this.listeners={};this.attrs={};this.hidden=id==='completion'||id==='retry';this.open=false}
-    getContext(){return canvasContext}getBoundingClientRect(){return this.id==='steering'?{width:390,height:120,left:0,top:700}:{width:390,height:820,left:0,top:0}}
+    getContext(){return canvasContext}getBoundingClientRect(){return this.id==='steering'?{width:390,height:213,left:0,top:607}:{width:390,height:820,left:0,top:0}}
     addEventListener(event,fn){this.listeners[event]=fn}
     setAttribute(key,value){this.attrs[key]=value}
     setPointerCapture(){}showModal(){this.open=true}close(){this.open=false;this.listeners.close?.()}
@@ -29,11 +29,11 @@ for(const id of Object.keys(Root.WORLDS))test(id+': asset readiness, bottom-only
   elements.field.dispatch('pointerdown',{clientX:20,clientY:350});
   elements.field.dispatch('pointermove',{clientX:80,clientY:360});tick(20);
   elements.field.dispatch('pointerup',{clientX:80,clientY:360});assert.equal(read().x,initial.x);
-  elements.steering.dispatch('pointerdown',{clientX:180,clientY:760});tick(12);
+  elements.steering.dispatch('pointerdown',{clientX:180,clientY:650});tick(12);
   assert.equal(read().x,initial.x,'touch alone must not move');
-  elements.steering.dispatch('pointermove',{clientX:105,clientY:760});
-  tick(32);elements.steering.dispatch('pointerup',{clientX:105,clientY:760});tick(30);
-  assert.ok(read().eaten.includes(berry.id),'steering left did not collect berry');
+  elements.steering.dispatch('pointermove',{clientX:105,clientY:650});
+  tick(32);elements.steering.dispatch('pointerup',{clientX:105,clientY:650});tick(30);
+  assert.ok(read().eaten.includes(berry.id),'steering above former touch boundary did not collect berry');
   assert.ok(Number(elements.progress.attrs['aria-valuenow'])>=1);
   assert.ok(Number(elements.growth.attrs['aria-valuenow'])>0);assert.ok(elements['growth-fill'].style.width!=='0%');
   const stopped=read();tick(30);assert.equal(read().x,stopped.x);assert.equal(read().y,stopped.y);
@@ -43,7 +43,7 @@ for(const id of Object.keys(Root.WORLDS))test(id+': asset readiness, bottom-only
   assert.ok(read().x>stopped.x);
   const beforeCancel=read();
   elements.steering.dispatch('pointerdown',{clientX:150,clientY:755});
-  elements.steering.dispatch('pointermove',{clientX:220,clientY:660});
+  elements.steering.dispatch('pointermove',{clientX:220,clientY:570});
   tick(12);elements.steering.dispatch('pointercancel');const cancelled=read();
   assert.ok(cancelled.x>beforeCancel.x&&cancelled.y<beforeCancel.y,'drag across overlay boundary still steers');
   tick(25);assert.equal(read().x,cancelled.x);assert.equal(read().y,cancelled.y);
