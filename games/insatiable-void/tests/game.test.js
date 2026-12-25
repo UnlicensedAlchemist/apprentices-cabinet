@@ -40,12 +40,20 @@ test('save and reset preserve chosen sound setting and current round; reject bad
   assert.deepEqual(bad.eaten,[p.id]);assert.equal(bad.x,0);assert.equal(bad.y,G.H);
   assert.equal(G.next(bad).muted,true);assert.deepEqual(G.restore('bad json'),G.fresh());
 });
-test('movement remains bounded, and camera reaches every item in portrait and landscape',()=>{
-  const s=G.fresh();const start={x:s.x,y:s.y};assert.ok(G.move(s,{x:1500,y:900},.05));assert.ok(s.x>start.x&&s.y>start.y);
-  for(let i=0;i<200;i++)G.move(s,{x:-500,y:5000},.07);assert.equal(s.x,0);assert.equal(s.y,G.H);
-  for(const [w,h] of [[390,844],[844,390],[768,1024],[1366,768]])for(const p of G.layout()){
+test('thumb steering is gentle, diagonal speed is capped, release stops, and portal stays centered at every edge',()=>{
+  const s=G.fresh(),start={x:s.x,y:s.y};
+  assert.equal(G.MOVE_SPEED,190);
+  assert.deepEqual(G.steering(2,3),{x:0,y:0});
+  assert.equal(Math.hypot(G.steering(120,0).x,G.steering(120,0).y),1);
+  const slow=G.steering(20,0);assert.ok(slow.x>0&&slow.x<1);
+  assert.equal(G.moveVector(s,{x:0,y:0},.05),false);
+  assert.ok(G.moveVector(s,{x:1,y:1},.05));assert.ok(s.x>start.x&&s.y>start.y);
+  assert.ok(Math.abs(Math.hypot(s.x-start.x,s.y-start.y)-G.MOVE_SPEED*.05)<1e-5);
+  for(let i=0;i<200;i++)G.moveVector(s,{x:-1,y:1},.07);
+  assert.equal(s.x,0);assert.equal(s.y,G.H);
+  for(const [w,h] of [[390,700],[844,312],[768,890],[1366,640]])for(const p of [...G.layout(),{x:0,y:0},{x:G.W,y:G.H}]){
     const v=G.camera(w,h,p.x,p.y),sx=(p.x-v.x)*v.scale,sy=(p.y-v.y)*v.scale;
-    assert.ok(sx>=-1e-5&&sx<=w+1e-5&&sy>=-1e-5&&sy<=h+1e-5);
+    assert.ok(Math.abs(sx-w/2)<1e-5&&Math.abs(sy-h/2)<1e-5);
     const q=G.toWorld(v,sx,sy);assert.ok(Math.abs(q.x-p.x)<1e-5&&Math.abs(q.y-p.y)<1e-5);
   }
 });
