@@ -2,7 +2,7 @@
 const root=window.InsatiableVoid,$=id=>document.getElementById(id);
 const chosen=new URLSearchParams(window.location.search).get('world');
 if(chosen&&Object.hasOwn(root.WORLDS,chosen)){
-const G=root.forWorld(chosen),field=$('field'),ctx=field.getContext('2d'),steer=$('steering'),stick=$('thumbstick'),knob=$('knob');
+const G=root.forWorld(chosen),field=$('field'),ctx=field.getContext('2d'),steer=$('steering');
 $('world-picker').hidden=true;$('game').hidden=false;
 $('scene').setAttribute('aria-label',G.world.title);$('scene').style.background=G.world.palette;
 $('progress').setAttribute('aria-label',G.world.title+' collected');
@@ -11,12 +11,12 @@ $('check').setAttribute('aria-label',G.world.title+' cleared');
 G.world.icons.forEach((name,i)=>{$('icon-'+i).src=G.asset(name)});
 let state;try{state=G.restore(localStorage.getItem(G.KEY))}catch{state=G.fresh()}
 let items=[],eatenSet=new Set(),mass=0,displayRadius=G.START_RADIUS;
-let vw=1,vh=1,dpr=1,view=G.camera(vw,vh,state.x,state.y);
+let vw=1,vh=1,dpr=1,thumbHeight=0,view=G.camera(vw,vh,state.x,state.y,thumbHeight);
 let pointer=null,keys=new Set(),animations=[],stars=[],images={},ready=false,last=0,raf=0,finishAt=0,lastSave=0;
 const reduced=matchMedia('(prefers-reduced-motion: reduce)');
 function save(){try{localStorage.setItem(G.KEY,JSON.stringify(state))}catch{}}
 function clearInput(){
-  pointer=null;keys.clear();stick.style.left='';stick.style.top='';knob.style.transform='';
+  pointer=null;keys.clear();
 }
 function updateStatus(){
   const count=state.eaten.length;
@@ -28,12 +28,12 @@ function updateStatus(){
 function resetSession(){
   items=G.layout(state.round);eatenSet=new Set(state.eaten);mass=G.massFor(items,state.eaten);
   displayRadius=G.radius(mass);animations=[];stars=[];finishAt=0;clearInput();updateStatus();
-  $('completion').hidden=!G.complete(state)||!ready;view=G.camera(vw,vh,state.x,state.y);save();
+  $('completion').hidden=!G.complete(state)||!ready;view=G.camera(vw,vh,state.x,state.y,thumbHeight);save();
 }
 function resize(){
-  const rect=field.getBoundingClientRect();vw=Math.max(1,rect.width);vh=Math.max(1,rect.height);
+  const rect=field.getBoundingClientRect();vw=Math.max(1,rect.width);vh=Math.max(1,rect.height);thumbHeight=steer.getBoundingClientRect().height;
   dpr=Math.max(1,Math.min(window.devicePixelRatio||1,2));field.width=Math.round(vw*dpr);field.height=Math.round(vh*dpr);
-  view=G.camera(vw,vh,state.x,state.y);if(ready)draw(performance.now());
+  view=G.camera(vw,vh,state.x,state.y,thumbHeight);if(ready)draw(performance.now());
 }
 function picture(name,src){return new Promise((resolve,reject)=>{
   const i=new Image();i.onload=()=>resolve([name,i]);i.onerror=()=>reject(Error('Artwork unavailable'));i.src=src;
@@ -61,7 +61,7 @@ function sprite(p,x=p.x,y=p.y,scale=1,angle=0,opacity=1,shadow=true){
 }
 function draw(now){
   if(!ready)return;
-  view=G.camera(vw,vh,state.x,state.y);
+  view=G.camera(vw,vh,state.x,state.y,thumbHeight);
   ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,vw,vh);
   ctx.save();ctx.scale(view.scale,view.scale);ctx.translate(-view.x,-view.y);
   // Mirrored grass appears only beyond the traversable world and is
@@ -153,18 +153,12 @@ steer.addEventListener('pointerdown',e=>{
   if(!ready||G.complete(state)||pointer||$('settings').open||(e.pointerType==='mouse'&&e.button!==0))return;
   e.preventDefault();unlock();const p=point(e);
   pointer={id:e.pointerId,startX:p.x,startY:p.y,dx:0,dy:0};
-  // Touch anywhere in the lower strip to set a comfortable thumb origin.
-  const inset=Math.min(45,p.h/2);
-  stick.style.left=G.clamp(p.x,inset,Math.max(inset,p.w-inset))+'px';
-  stick.style.top=G.clamp(p.y,inset,Math.max(inset,p.h-inset))+'px';
-  knob.style.transform='translate(0,0)';
+  // Invisible analog origin: the thumb can begin anywhere in the bottom strip.
   try{steer.setPointerCapture(e.pointerId)}catch{}
 });
 steer.addEventListener('pointermove',e=>{
   if(pointer?.id!==e.pointerId)return;
   const p=point(e);pointer.dx=p.x-pointer.startX;pointer.dy=p.y-pointer.startY;
-  const v=G.steering(pointer.dx,pointer.dy);
-  knob.style.transform='translate('+v.x*24+'px,'+v.y*24+'px)';
 });
 function end(e){
   if(pointer?.id!==e.pointerId)return;
@@ -188,7 +182,7 @@ $('retry').onclick=load;
 document.addEventListener('visibilitychange',()=>{if(document.hidden){clearInput();save();if(raf)cancelAnimationFrame(raf);raf=0;last=0}else schedule()});
 window.addEventListener('pagehide',()=>{clearInput();save()});
 window.addEventListener('pageshow',e=>{if(!e.persisted)return;try{state=G.restore(localStorage.getItem(G.KEY))}catch{};if(ready)resetSession();last=0;schedule()});
-window.addEventListener('resize',resize);new ResizeObserver(resize).observe(field);
+window.addEventListener('resize',resize);const observer=new ResizeObserver(resize);observer.observe(field);observer.observe(steer);
 resetSession();resize();load();
 
 }

@@ -42,7 +42,7 @@ test('save and reset preserve chosen sound setting and current round; reject bad
 });
 test('thumb steering is gentle, diagonal speed is capped, release stops, and portal stays centered at every edge',()=>{
   const s=G.fresh(),start={x:s.x,y:s.y};
-  assert.equal(G.MOVE_SPEED,190);
+  assert.equal(G.MOVE_SPEED,260);
   assert.deepEqual(G.steering(2,3),{x:0,y:0});
   assert.equal(Math.hypot(G.steering(120,0).x,G.steering(120,0).y),1);
   const slow=G.steering(20,0);assert.ok(slow.x>0&&slow.x<1);
@@ -51,9 +51,11 @@ test('thumb steering is gentle, diagonal speed is capped, release stops, and por
   assert.ok(Math.abs(Math.hypot(s.x-start.x,s.y-start.y)-G.MOVE_SPEED*.05)<1e-5);
   for(let i=0;i<200;i++)G.moveVector(s,{x:-1,y:1},.07);
   assert.equal(s.x,0);assert.equal(s.y,G.H);
-  for(const [w,h] of [[390,700],[844,312],[768,890],[1366,640]])for(const p of [...G.layout(),{x:0,y:0},{x:G.W,y:G.H}]){
-    const v=G.camera(w,h,p.x,p.y),sx=(p.x-v.x)*v.scale,sy=(p.y-v.y)*v.scale;
-    assert.ok(Math.abs(sx-w/2)<1e-5&&Math.abs(sy-h/2)<1e-5);
+  for(const [w,h,thumb] of [[390,844,136],[844,390,78],[768,1024,136],[1366,768,130]])for(const p of [...G.layout(),{x:0,y:0},{x:G.W,y:G.H}]){
+    const v=G.camera(w,h,p.x,p.y,thumb),sx=(p.x-v.x)*v.scale,sy=(p.y-v.y)*v.scale;
+    assert.ok(Math.abs(sx-w/2)<1e-5&&Math.abs(sy-(h-thumb)/2)<1e-5);
+    assert.ok(Math.abs(v.width*v.scale-w)<1e-5&&Math.abs(v.height*v.scale-h)<1e-5,'camera must fill all pixels');
+    assert.ok(v.x>=-G.W&&v.x+v.width<=2*G.W&&v.y>=-G.H&&v.y+v.height<=2*G.H,'mirrored background must cover the full canvas');
     const q=G.toWorld(v,sx,sy);assert.ok(Math.abs(q.x-p.x)<1e-5&&Math.abs(q.y-p.y)<1e-5);
   }
 });

@@ -10,7 +10,7 @@ for(const id of Object.keys(Root.WORLDS))test(id+': asset readiness, bottom-only
   });
   class Element{
     constructor(id){this.id=id;this.style={};this.listeners={};this.attrs={};this.hidden=id==='completion'||id==='retry';this.open=false}
-    getContext(){return canvasContext}getBoundingClientRect(){return this.id==='steering'?{width:390,height:120,left:0,top:700}:{width:390,height:700,left:0,top:0}}
+    getContext(){return canvasContext}getBoundingClientRect(){return this.id==='steering'?{width:390,height:120,left:0,top:700}:{width:390,height:820,left:0,top:0}}
     addEventListener(event,fn){this.listeners[event]=fn}
     setAttribute(key,value){this.attrs[key]=value}
     setPointerCapture(){}showModal(){this.open=true}close(){this.open=false;this.listeners.close?.()}
@@ -22,7 +22,7 @@ for(const id of Object.keys(Root.WORLDS))test(id+': asset readiness, bottom-only
   const context=vm.createContext({window:win,document:doc,Image:ImageMock,ResizeObserver:class{observe(){}},localStorage:{getItem:key=>storage.get(key)||null,setItem:(key,value)=>storage.set(key,value)},matchMedia:()=>({matches:false}),requestAnimationFrame:fn=>{frames.set(++seq,fn);return seq},cancelAnimationFrame:id=>frames.delete(id),performance:{now:()=>time},URLSearchParams,console});
   vm.runInContext(fs.readFileSync(path.join(__dirname,'..','play.js'),'utf8'),context);
   await new Promise(resolve=>setImmediate(resolve));
-  assert.equal(elements['world-picker'].hidden,true);assert.equal(elements.game.hidden,false);assert.equal(elements.loading.hidden,true);assert.equal(elements.retry.hidden,true);
+  assert.equal(elements.field.height,820,'canvas fills viewport including steering strip');assert.ok(!elements.thumbstick&&!elements.knob,'steering chrome removed');assert.equal(elements['world-picker'].hidden,true);assert.equal(elements.game.hidden,false);assert.equal(elements.loading.hidden,true);assert.equal(elements.retry.hidden,true);
   const read=()=>JSON.parse(storage.get(G.KEY));
   const tick=(n=1)=>{for(let i=0;i<n;i++){time+=16.67;const pending=[...frames.values()];frames.clear();pending.forEach(fn=>fn(time))}};
   const initial=read(),berry=G.layout().find(p=>p.id===0);
@@ -40,6 +40,12 @@ for(const id of Object.keys(Root.WORLDS))test(id+': asset readiness, bottom-only
   elements.steering.dispatch('pointermove',{clientX:220,clientY:755});
   tick(20);elements.steering.dispatch('pointerup',{clientX:220,clientY:755});
   assert.ok(read().x>stopped.x);
+  const beforeCancel=read();
+  elements.steering.dispatch('pointerdown',{clientX:150,clientY:755});
+  elements.steering.dispatch('pointermove',{clientX:220,clientY:660});
+  tick(12);elements.steering.dispatch('pointercancel');const cancelled=read();
+  assert.ok(cancelled.x>beforeCancel.x&&cancelled.y<beforeCancel.y,'drag across overlay boundary still steers');
+  tick(25);assert.equal(read().x,cancelled.x);assert.equal(read().y,cancelled.y);
   elements.gear.onclick();assert.equal(elements.settings.open,true);elements.mute.onclick();assert.equal(read().muted,true);
   elements.restart.onclick();assert.equal(read().eaten.length,0);assert.equal(read().muted,true);
   const completed=G.fresh();completed.eaten=G.layout().map(p=>p.id);storage.set(G.KEY,JSON.stringify(completed));
