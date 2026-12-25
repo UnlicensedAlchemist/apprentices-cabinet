@@ -2,16 +2,17 @@
 const {GEMS,KEY,orderFor,counts,matches,init,restore,place,remove,advance}=KittyJewelry;
 const $=id=>document.getElementById(id), asset=name=>'assets/'+name+'.webp';
 let state;try{state=restore(localStorage.getItem(KEY))}catch{state=init()}
-let drag=null,completed=false,greeting=false,greetingTimer=null;
-// All art is cropped from approved sprites. Ratios and aperture coordinates match those crops.
+let drag=null,completed=false;
+// Use the approved mounts, cropping their long bails at render time.
+// Each entry: original frame width, aperture center/size fractions, and body crop Y/height (in 240px frame coordinates).
 const MOUNTS={
- empty:[142/240,.50,.63,.77,.53],
- diamond:[165/240,.50,.63,.76,.53],
- emerald:[135/240,.49,.63,.78,.55],
- ruby:[148/240,.50,.63,.78,.54],
- sapphire:[141/240,.50,.60,.83,.56],
- amethyst:[163/240,.51,.62,.83,.55],
- citrine:[171/240,.50,.62,.82,.56]
+ empty:[142,.50,.63,.77,.53,70,165],
+ diamond:[165,.50,.63,.76,.53,70,165],
+ emerald:[135,.49,.63,.78,.55,69,167],
+ ruby:[148,.50,.63,.78,.54,69,167],
+ sapphire:[141,.50,.60,.83,.56,65,172],
+ amethyst:[163,.51,.62,.83,.55,68,169],
+ citrine:[171,.50,.62,.82,.56,73,164]
 };
 const chainArt=new Image();chainArt.onload=()=>renderChain();chainArt.src=asset('chain-links');
 const sayStatus=s=>$('status').textContent=s;
@@ -50,35 +51,33 @@ function renderOrder(){
    row.append(number,img,tally);root.append(row);
  }
 }
-function chainPoint(t,front){
- // The visible part of the necklace lies across the ruff on both poses.
- // Ends tuck into the fur; there is no floating second strand.
+function chainPoint(t){
+ // Trace the original approved front-facing necklace: its asymmetric curve follows the ruff.
  const bow=4*t*(1-t);
- return front?[.17+.51*t,.44-.012*t+.065*bow]:
-   [.20+.53*t,.33+.015*t+.075*bow];
+ return [.16+.52*t,.46-.018*t+.073*bow];
 }
-function drawStrand(ctx,w,h,front){
+function drawStrand(ctx,w,h){
  const points=Array.from({length:81},(_,i)=>{
-   const [x,y]=chainPoint(i/80,front);return {x:x*w,y:y*h,d:0};
+   const [x,y]=chainPoint(i/80);return {x:x*w,y:y*h,d:0};
  });
  for(let i=1;i<points.length;i++)points[i].d=points[i-1].d+Math.hypot(points[i].x-points[i-1].x,points[i].y-points[i-1].y);
  const length=points[points.length-1].d;
- // A fallback only while the painted chain sprite loads.
+ // Fallback only while the painted chain sprite loads.
  if(!chainArt.complete||!chainArt.naturalWidth){
    ctx.lineCap='round';ctx.beginPath();points.forEach((q,i)=>i?ctx.lineTo(q.x,q.y):ctx.moveTo(q.x,q.y));
    ctx.lineWidth=Math.max(1.5,w*.008);ctx.strokeStyle='#d7a65a';ctx.stroke();return;
  }
- const target=w*.056,count=Math.max(1,Math.ceil(length/(target*.84))),step=length/count;
+ const target=w*.068,count=Math.max(1,Math.ceil(length/(target*.84))),step=length/count;
  let k=1;
  for(let i=0;i<count;i++){
    const d=(i+.5)*step;
    while(k<points.length-1&&points[k].d<d)k++;
    const a=points[k-1],b=points[k],f=(d-a.d)/Math.max(.0001,b.d-a.d);
    const x=a.x+(b.x-a.x)*f,y=a.y+(b.y-a.y)*f;
-   const width=step*1.12,height=width*chainArt.naturalHeight/chainArt.naturalWidth;
-   ctx.save();ctx.translate(x,y);ctx.rotate(Math.atan2(b.y-a.y,b.x-a.x));
-   // End links gently disappear into the fur.
-   ctx.globalAlpha=count===1?1:i===0||i===count-1?.78:1;
+   const width=step*1.15,height=width*chainArt.naturalHeight/chainArt.naturalWidth;
+   ctx.save();ctx.shadowColor='#32190f88';ctx.shadowBlur=1.2;ctx.shadowOffsetY=1;
+   ctx.translate(x,y);ctx.rotate(Math.atan2(b.y-a.y,b.x-a.x));
+   ctx.globalAlpha=Math.min(1,(i+.5)/count/.11,(count-i-.5)/count/.11);
    ctx.drawImage(chainArt,-width/2,-height/2,width,height);ctx.restore();
  }
 }
@@ -88,45 +87,50 @@ function renderChain(){
  const ratio=Math.min(2,window.devicePixelRatio||1);
  canvas.width=Math.ceil(rect.width*ratio);canvas.height=Math.ceil(rect.height*ratio);
  const ctx=canvas.getContext('2d');if(!ctx)return;ctx.scale(ratio,ratio);
- if(greeting)return;
- const w=rect.width,h=rect.height,front=completed,n=state.slots.length;
- drawStrand(ctx,w,h,front);
- const span=front?.51:.53,start=n===1?.5:.07,end=n===1?.5:.93;
- const neighborSpacing=n===1?w*.22:w*span*(end-start)/(n-1);
- // All mounts share one painted height; the widest cut determines the spacing cap.
- const mountHeight=Math.min(w*.145,neighborSpacing*.86/.72);
- const hitSize=Math.min(Math.max(44,mountHeight*.92),neighborSpacing*.98);
+ const w=rect.width,h=rect.height,n=state.slots.length;
+ drawStrand(ctx,w,h);
+ const span=.52,start=n===1?.5:.11,end=n===1?.5:.89;
+ const neighborSpacing=n===1?w*.19:w*span*(end-start)/(n-1);
+ const bodyHeight=Math.min(h*.105,neighborSpacing*.92);
+ const hitSize=Math.min(Math.max(44,bodyHeight*.92),neighborSpacing*.98);
+ const emptyMasks=[];
  [...$('slots').children].forEach((el,i)=>{
-   const t=n===1?.5:start+(end-start)*i/(n-1),[x,y]=chainPoint(t,front);
-   const [aspect,gx,gy,gw,gh]=MOUNTS[state.slots[i]||'empty'];
-   const mountWidth=mountHeight*aspect,yy=y*h+mountHeight*.59;
+   const t=n===1?.5:start+(end-start)*i/(n-1),[x,y]=chainPoint(t);
+   const [x1,y1]=chainPoint(Math.max(0,t-.008)),[x2,y2]=chainPoint(Math.min(1,t+.008));
+   const angle=Math.atan2((y2-y1)*h,(x2-x1)*w)*.42;
+   const offset=n===1?.34:.06+.25*(1-Math.abs(2*t-1));
+   const [rawWidth,gx,gy,gw,gh,cropY,cropHeight]=MOUNTS[state.slots[i]||'empty'];
+   const mountWidth=bodyHeight*rawWidth/cropHeight,yy=y*h+bodyHeight*offset;
    el.style.left=x*100+'%';el.style.top=yy/h*100+'%';
-   el.style.setProperty('--mount-height',mountHeight+'px');
+   el.style.setProperty('--mount-height',bodyHeight+'px');
    el.style.setProperty('--mount-width',mountWidth+'px');
+   el.style.setProperty('--mount-angle',angle+'rad');
    el.style.setProperty('--slot-hit',Math.max(mountWidth,hitSize)+'px');
-   el.style.setProperty('--stone-x',gx*100+'%');el.style.setProperty('--stone-y',gy*100+'%');
-   el.style.setProperty('--stone-w',gw*100+'%');el.style.setProperty('--stone-h',gh*100+'%');
+   el.style.setProperty('--frame-height',bodyHeight*240/cropHeight+'px');
+   el.style.setProperty('--frame-y',-bodyHeight*cropY/cropHeight+'px');
+   el.style.setProperty('--stone-x',gx*100+'%');
+   el.style.setProperty('--stone-y',(gy*240-cropY)/cropHeight*100+'%');
+   el.style.setProperty('--stone-w',gw*100+'%');
+   el.style.setProperty('--stone-h',gh*240/cropHeight*100+'%');
+   if(!state.slots[i])emptyMasks.push({x:x*w,y:yy,mountWidth,angle});
  });
-}
-function finishGreeting(){
- if(greetingTimer!==null){window.clearTimeout(greetingTimer);greetingTimer=null}
- if(greeting){greeting=false;render()}
-}
-function startGreeting(){
- if(greetingTimer!==null){window.clearTimeout(greetingTimer);greetingTimer=null}
- // Purely decorative, never blocks a move; existing progress skips the greeting.
- greeting=state.slots.every(g=>g===null);
- render();
- if(greeting)greetingTimer=window.setTimeout(finishGreeting,650);
+ // Chain links attach around the empty oval; the opening shows the cat's fur, not a line.
+ ctx.save();ctx.globalCompositeOperation='destination-out';
+ for(const m of emptyMasks){
+   ctx.save();ctx.translate(m.x,m.y);ctx.rotate(m.angle);
+   ctx.beginPath();ctx.ellipse(0,0,m.mountWidth*.40,bodyHeight*.42,0,0,Math.PI*2);ctx.fill();ctx.restore();
+ }
+ ctx.restore();
+ // Clip the chain to the approved cat silhouette; nothing extends into the background.
+ const cat=$('cat');
+ if(cat.complete&&cat.naturalWidth){
+   ctx.save();ctx.globalCompositeOperation='destination-in';ctx.drawImage(cat,0,0,w,h);ctx.restore();
+ }
 }
 function render({reward=false}={}){
  const was=completed;completed=matches(orderFor(state.index),state.slots);
  $('shop').classList.toggle('completed',completed);
- $('pose').classList.toggle('front',completed);
- $('pose').classList.toggle('back',!completed&&!greeting);
- $('necklace').hidden=greeting;
- $('cat').src=asset(completed?'cat-front':greeting?'cat-side':'cat-back');
- $('cat').alt=completed?'Happy cat showing the finished necklace':greeting?'Cat greeting its jeweler':'Cat turned around, waiting for jewels on its back';
+ $('cat').alt=completed?'Happy cat wearing the finished necklace':'Cat waiting for jewels on its necklace';
  $('thanks').hidden=!completed;$('next').hidden=!completed;
  $('voice').setAttribute('aria-label',completed?'Hear the cat thank you':'Read customer order');
  renderOrder();const used=counts(state.slots),order=orderFor(state.index),root=$('slots');root.replaceChildren();
@@ -147,7 +151,6 @@ function render({reward=false}={}){
  if(reward&&completed&&!was){sayStatus('Thank you for giving me my diamonds!');thank()}
 }
 function addGem(g,i){
- finishGreeting();
  if(place(state,g,i)){persist();render({reward:true});
    if(!completed){
      const order=orderFor(state.index),used=counts(state.slots);
@@ -170,7 +173,6 @@ for(const g of GEMS){
  const b=document.createElement('button');b.className='gem-button';b.type='button';b.dataset.gem=g;b.setAttribute('aria-label','Add '+g);b.append(gemImage(g));
  b.addEventListener('pointerdown',e=>{
    if(completed||drag||e.button!==0)return;
-   finishGreeting();
    drag={id:e.pointerId,gem:g,x:e.clientX,y:e.clientY,moved:false};
    b.setPointerCapture(e.pointerId);
  });
@@ -198,7 +200,7 @@ for(const g of GEMS){
  $('tray').append(b);
 }
 $('next').onclick=()=>{
- if(!completed)return;cancelVoice();state=advance(state);persist();startGreeting();sayStatus('A new customer is ready.');readOrder();
+ if(!completed)return;cancelVoice();state=advance(state);persist();render();sayStatus('A new customer is ready.');readOrder();
 };
 $('voice').onclick=readOrder;
 function settingsMenu(){ $('choices').hidden=false;$('confirmation').hidden=true;$('sound').textContent=state.muted?'Sound: Off — Turn on':'Sound: On — Turn off'}
@@ -207,10 +209,12 @@ $('close').onclick=()=>$('settings').close();
 $('sound').onclick=()=>{state.muted=!state.muted;if(state.muted)cancelVoice();persist();settingsMenu()};
 $('reset').onclick=()=>{$('choices').hidden=true;$('confirmation').hidden=false;$('cancel').focus()};
 $('cancel').onclick=()=>{settingsMenu();$('reset').focus()};
-$('confirm').onclick=()=>{cancelVoice();state=init(0,state.muted);persist();startGreeting();$('settings').close();sayStatus('The first customer is ready.')};
+$('confirm').onclick=()=>{cancelVoice();state=init(0,state.muted);persist();render();$('settings').close();sayStatus('The first customer is ready.')};
 $('settings').addEventListener('close',()=>{$('gear').focus()});
 window.addEventListener('pagehide',()=>{clearDrag();cancelVoice()});
-window.addEventListener('pageshow',e=>{if(e.persisted){finishGreeting();try{state=restore(localStorage.getItem(KEY))}catch{};render()}});
+window.addEventListener('pageshow',e=>{if(e.persisted){try{state=restore(localStorage.getItem(KEY))}catch{};render()}});
+$('cat').addEventListener('load',renderChain);
 window.addEventListener('resize',renderChain);
 if(typeof ResizeObserver!=='undefined')new ResizeObserver(renderChain).observe($('pose'));
-startGreeting();
+$('cat').src=asset('cat-front');
+render();

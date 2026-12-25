@@ -5,7 +5,6 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#39251e">
 <title>Kitty Jewelry Shop · The Apprentice’s Cabinet</title>
-<link rel="preload" as="image" href="assets/cat-back.webp">
 <link rel="preload" as="image" href="assets/cat-front.webp">
 <link rel="preload" as="image" href="assets/chain-links.webp">
 <style>
@@ -38,15 +37,14 @@ img{display:block;user-select:none;-webkit-user-drag:none;pointer-events:none}
 .order-voice{top:62%;right:8.4%;width:6.3%}.completed .order-voice{top:61%;right:33%}
 .cat-area{position:absolute;left:18%;width:49%;top:6%;height:67%;display:grid;place-items:center;z-index:2;isolation:isolate}
 .cushion{position:absolute;bottom:0;width:95%;height:36%;object-fit:fill;filter:drop-shadow(0 5px 5px #1d0e0caa)}
-.cat-pose{position:absolute;bottom:12%;height:91%;aspect-ratio:440/374;width:auto;max-width:100%;filter:drop-shadow(0 3px 3px #21110da0)}
-.cat-pose.front{aspect-ratio:335/390;height:93%;max-width:90%}.cat-pose.back{aspect-ratio:488/680;height:93%;max-width:90%}
+.cat-pose{position:absolute;bottom:12%;height:93%;aspect-ratio:335/390;width:auto;max-width:90%;filter:drop-shadow(0 3px 3px #21110da0)}
 .cat-image{width:100%;height:100%;object-fit:contain}
 .necklace{position:absolute;inset:0;pointer-events:none}
 .chain{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
 /* Painted mounts are independent from the forgiving invisible button. */
 .setting{position:absolute;transform:translate(-50%,-50%);width:var(--slot-hit);aspect-ratio:1;border:0;border-radius:50%;background:none;padding:0;pointer-events:auto;touch-action:manipulation}
-.mount{position:absolute;left:50%;top:50%;transform:translate(-50%,-62%);width:var(--mount-width);height:var(--mount-height);pointer-events:none;filter:drop-shadow(0 1px 1px #2b180b90)}
-.mount-art{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;z-index:2}
+.mount{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%) rotate(var(--mount-angle));width:var(--mount-width);height:var(--mount-height);pointer-events:none;overflow:hidden;filter:drop-shadow(0 1px 1px #2b180b90)}
+.mount-art{position:absolute;left:0;top:var(--frame-y);width:100%;height:var(--frame-height);object-fit:fill;z-index:2}
 .mounted-gem{position:absolute;left:var(--stone-x);top:var(--stone-y);width:var(--stone-w);height:var(--stone-h);transform:translate(-50%,-50%);object-fit:contain;z-index:1}
 .setting.attention .mount{filter:drop-shadow(0 0 4px #ffbc74) drop-shadow(0 0 1px #ffdeaa)}
 .completed .setting{pointer-events:none;cursor:default}
@@ -72,7 +70,7 @@ dialog{width:min(92vw,440px);max-height:90dvh;overflow:auto;background:#f3dfb9;c
  .order-number{font-size:5.5cqw}
  .order-voice{top:43%;right:9%;width:10%}
  .cat-area{left:3%;width:86%;top:35%;height:43%}
- .cat-pose{height:91%}
+ .cat-pose{height:93%}
  .tray{left:2%;width:96%;bottom:4%;height:16%;padding:2% 1.4%}
  .next{width:25%;height:14%;bottom:20%;right:1%}
  .thanks{width:37%;right:4%;top:43%;font-size:3.4cqw}
@@ -92,7 +90,7 @@ dialog{width:min(92vw,440px);max-height:90dvh;overflow:auto;background:#f3dfb9;c
  <button class="icon order-voice" id="voice" aria-label="Read customer order"><img src="assets/speak.webp" alt=""></button>
  <section class="cat-area" id="catArea" aria-label="Place jewels on the cat's necklace">
   <img class="cushion" src="assets/cushion.webp" alt="">
-  <div class="cat-pose" id="pose"><img class="cat-image" id="cat" src="assets/cat-side.webp" alt="Cat waiting for jewels"><div class="necklace" id="necklace"><canvas class="chain" id="chain"></canvas><div id="slots"></div></div></div>
+  <div class="cat-pose" id="pose"><img class="cat-image" id="cat" src="assets/cat-front.webp" alt="Cat waiting for jewels on its necklace"><div class="necklace" id="necklace"><canvas class="chain" id="chain"></canvas><div id="slots"></div></div></div>
  </section>
  <div class="thanks" id="thanks" hidden>Thank you for giving me my diamonds!</div>
  <section class="tray" id="tray" aria-label="Gemstone tray"></section>
