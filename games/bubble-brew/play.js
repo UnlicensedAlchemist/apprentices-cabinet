@@ -1,8 +1,40 @@
 'use strict';
 const G=window.BubbleBrew,$=id=>document.getElementById(id);
-const area=$('toyArea'),board=$('board'),tray=$('tray');
+const area=$('toyArea'),board=$('board'),tray=$('tray'),music=$('music'),sparkles=$('sparkles');
 let state;try{state=G.restore(localStorage.getItem(G.KEY))}catch{state=G.fresh()}
 let pointers=new Map(),bubbleButtons=[],miniBoards=[],flipUntil=0;
+let musicActivated=false,sparkleTimer;
+music.volume=.65;
+function startMusic(){
+  if(state.musicMuted||document.hidden)return;
+  musicActivated=true;
+  if(music.paused)music.play().catch(()=>{});
+}
+function stopMusic(){music.pause()}
+document.addEventListener('visibilitychange',()=>{
+  if(document.hidden)stopMusic();
+  else if(musicActivated&&!state.musicMuted)startMusic();
+});
+window.addEventListener('pagehide',stopMusic);
+function clearSparkles(){clearTimeout(sparkleTimer);sparkles.replaceChildren()}
+function celebrate(){
+  clearSparkles();
+  // Warm jewel-tone stars float outward across the toy, without obscuring
+  // the controls or requiring another tap.
+  const colors=['#ffe9a0','#ffbf63','#ecb8fc','#8ee2d4','#ffcbd7'];
+  const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
+  for(let i=0;i<(reduced?12:30);i++){
+    const s=document.createElement('span');s.textContent=i%3===0?'✦':'✧';
+    const angle=i*Math.PI*2/(reduced?12:30),distance=32+(i%4)*13;
+    s.style.setProperty('--x',Math.cos(angle)*distance+'cqw');
+    s.style.setProperty('--y',Math.sin(angle)*distance+'cqh');
+    s.style.setProperty('--delay',(i%5)*.046+'s');
+    s.style.setProperty('--color',colors[i%colors.length]);
+    s.style.setProperty('--size',(18+(i%4)*7)+'px');
+    sparkles.append(s);
+  }
+  sparkleTimer=setTimeout(clearSparkles,reduced?900:1500);
+}
 function save(){try{localStorage.setItem(G.KEY,JSON.stringify(state))}catch{}}
 const toy=()=>G.byId(state.selected);
 const toyState=()=>state.toys[state.selected];
@@ -22,12 +54,12 @@ function makeTray(){
     const body=img(t.asset,'mini-body');mini.append(body);
     for(const bubble of t.bubbles){const dome=img(bubbleAsset(bubble.color),'mini-bubble '+bubble.color);register(dome,bubble,t);mini.append(dome)}
     b.append(mini);tray.append(b);miniBoards.push({mini,t,button:b});
-    b.onclick=()=>{if(t.id===state.selected)return;G.select(state,t.id);save();renderBoard()};
+    b.onclick=()=>{startMusic();if(t.id===state.selected)return;G.select(state,t.id);save();renderBoard()};
   }
 }
 function clearGesture(){pointers.clear()}
 function renderBoard(){
-  clearGesture();flipUntil=0;
+  clearGesture();clearSparkles();flipUntil=0;
   const t=toy();board.replaceChildren();board.className='board'+(toyState().flipped?' flipped':'');
   board.setAttribute('aria-label',t.name);board.append(img(t.asset,'toy-body'));bubbleButtons=[];
   for(const p of t.bubbles){
@@ -43,8 +75,10 @@ function renderState(){
   board.classList.toggle('flipped',s.flipped);
   bubbleButtons.forEach((b,i)=>{b.classList.toggle('popped',s.popped[i]);b.setAttribute('aria-label','Bubble '+(i+1)+(s.popped[i]?', popped':', raised'));b.setAttribute('aria-pressed',String(s.popped[i]));});
   for(const m of miniBoards)m.button.setAttribute('aria-pressed',String(m.t.id===state.selected));
-  $('mute').textContent=state.muted?'Sound off':'Sound on';
+  $('mute').textContent=state.muted?'Pop sounds off':'Pop sounds on';
   $('mute').setAttribute('aria-pressed',String(state.muted));
+  $('musicMute').textContent=state.musicMuted?'Music off':'Music on';
+  $('musicMute').setAttribute('aria-pressed',String(state.musicMuted));
 }
 // Tiny original, non-musical dry pop. Synthesize locally so swipe interactions
 // are not delayed by downloading sound files or triggering media playback.
@@ -79,8 +113,8 @@ function sound(){
 }
 function press(id){
   if(performance.now()<flipUntil||!G.pop(state,id))return false;
-  sound();const b=bubbleButtons[id];if(b){b.classList.add('popped');b.setAttribute('aria-label','Bubble '+(id+1)+', popped');b.setAttribute('aria-pressed','true')}
-  save();return true;
+  startMusic();sound();const b=bubbleButtons[id];if(b){b.classList.add('popped');b.setAttribute('aria-label','Bubble '+(id+1)+', popped');b.setAttribute('aria-pressed','true')}
+  save();if(G.isComplete(state))celebrate();return true;
 }
 function points(){
   return bubbleButtons.map((b,id)=>{const r=b.getBoundingClientRect();return {id,x:r.left+r.width/2,y:r.top+r.height/2,r:Math.max(Math.min(r.width,r.height)*.48,16)}});
@@ -91,7 +125,7 @@ function travel(from,to,initial=false){
 }
 board.addEventListener('pointerdown',e=>{
   if((e.pointerType==='mouse'&&e.button!==0)||performance.now()<flipUntil)return;
-  e.preventDefault();unlock();
+  e.preventDefault();startMusic();unlock();
   const p={x:e.clientX,y:e.clientY};pointers.set(e.pointerId,p);
   try{board.setPointerCapture(e.pointerId)}catch{}
   travel(p,p,true);
@@ -109,14 +143,15 @@ board.addEventListener('pointercancel',endPointer);
 board.addEventListener('lostpointercapture',endPointer);
 $('flip').onclick=()=>{
   if(performance.now()<flipUntil)return;
-  clearGesture();flipUntil=performance.now()+180;G.flip(state);renderState();save();
+  startMusic();clearGesture();clearSparkles();flipUntil=performance.now()+180;G.flip(state);renderState();save();
 };
 $('gear').onclick=()=>{clearGesture();$('settings').showModal()};
 $('mute').onclick=()=>{state.muted=!state.muted;save();renderState();if(!state.muted)unlock()};
+$('musicMute').onclick=()=>{state.musicMuted=!state.musicMuted;save();renderState();if(state.musicMuted)stopMusic();else startMusic()};
 $('reset').onclick=()=>{state=G.reset(state);save();$('settings').close();renderBoard()};
 $('close').onclick=()=>$('settings').close();
 window.addEventListener('resize',resize);
-window.addEventListener('pageshow',e=>{if(!e.persisted)return;try{state=G.restore(localStorage.getItem(G.KEY))}catch{};renderBoard()});
+window.addEventListener('pageshow',e=>{if(!e.persisted)return;try{state=G.restore(localStorage.getItem(G.KEY))}catch{};if(state.musicMuted)stopMusic();else if(musicActivated)startMusic();renderBoard()});
 new ResizeObserver(resize).observe(area);
 new ResizeObserver(resize).observe(tray);
 makeTray();renderBoard();

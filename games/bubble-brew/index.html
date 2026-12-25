@@ -15,13 +15,16 @@
   <button class="control gear" id="gear" type="button" aria-label="Settings"><img src="assets/gear.webp" alt="" draggable="false"></button>
   <section id="toyArea" class="toy-area" aria-label="Press or swipe across the raised bubbles">
     <div id="board" class="board"></div>
+    <div id="sparkles" class="sparkles" aria-hidden="true"></div>
   </section>
   <button class="control flip" id="flip" type="button" aria-label="Flip toy to its other side"><img src="assets/flip.webp" alt="" draggable="false"></button>
   <nav id="tray" class="toy-tray" aria-label="Choose a pop-it toy"></nav>
+  <audio id="music" src="assets/workshop-music.mp3" preload="none" loop></audio>
 </main>
 <dialog id="settings" aria-labelledby="heading">
   <h2 id="heading">Bubble &amp; Brew</h2>
-  <button id="mute" type="button" aria-pressed="false">Sound on</button>
+  <button id="mute" type="button" aria-pressed="false">Pop sounds on</button>
+  <button id="musicMute" type="button" aria-pressed="false">Music on</button>
   <button id="reset" type="button">Reset toys</button>
   <button class="secondary" id="close" type="button">Return to play</button>
 </dialog>

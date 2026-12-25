@@ -33,3 +33,24 @@ test('fast swipes cross all bubbles in finger order, but miss off-path bubbles',
   assert.deepEqual(G.swipeHits(pts,{x:90,y:40},{x:90,y:40}),[2]);
   assert.deepEqual(G.swipeHits(pts,{x:0,y:4},{x:180,y:4}),[]);
 });
+test('single completion per face, with free flip and no time or scoring',()=>{
+  for(const t of G.TOYS){
+    const s=G.fresh();G.select(s,t.id);let completed=0;
+    for(let face=0;face<2;face++){
+      for(const b of t.bubbles){
+        assert.ok(!G.isComplete(s));
+        if(G.pop(s,b.id)&&G.isComplete(s))completed++;
+        assert.equal(G.pop(s,b.id),false);
+      }
+      assert.ok(G.isComplete(s));G.flip(s);assert.ok(!G.isComplete(s));
+    }
+    assert.equal(completed,2);
+  }
+});
+test('music is separately switchable, and old mute preferences are honored',()=>{
+  assert.equal(G.restore({muted:true}).musicMuted,true);
+  const s=G.fresh();s.musicMuted=true;
+  assert.equal(G.restore(JSON.stringify(s)).musicMuted,true);
+  assert.equal(G.reset(s).musicMuted,true);
+  assert.equal(G.reset(s).muted,false);
+});

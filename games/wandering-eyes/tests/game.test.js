@@ -82,3 +82,27 @@ test('every new location remains reachable with portrait and landscape zoom/hint
     }
   }
 });
+test('hard puzzles use 24 smaller distinct separated eyes in every scene',()=>{
+  for(let round=0;round<600;round++){
+    const eyes=G.layout(round,'hard');
+    assert.equal(eyes.length,G.countFor('hard'));
+    assert.equal(new Set(eyes.map(e=>e.id)).size,24);
+    assert.deepEqual(eyes,G.layout(round,'hard'));
+    for(const e of eyes){
+      assert.ok(e.size<G.sceneFor(round).spots.find(s=>s.id===e.id).size);
+      for(const other of eyes)if(other.id!==e.id)assert.ok(Math.hypot(e.x-other.x,e.y-other.y)>=48);
+    }
+  }
+});
+test('normal progress migrates intact and hard progress is independent',()=>{
+  const old=G.collect(G.startState(4),G.layout(4)[1].id);
+  const progress=G.restoreProgress(JSON.stringify(old));
+  assert.deepEqual(progress.normal,old);
+  assert.deepEqual(progress.hard,G.startState());
+  progress.mode='hard';
+  for(const e of G.layout(0,'hard'))progress.hard=G.collect(progress.hard,e.id,'hard');
+  assert.equal(progress.hard.found.length,24);
+  assert.deepEqual(G.restoreProgress(JSON.stringify(progress)),progress);
+  assert.deepEqual(G.restoreProgress(null).normal,G.startState());
+  assert.deepEqual(G.restoreProgress(null).hard,G.startState());
+});
