@@ -1,0 +1,35 @@
+const test=require('node:test'),assert=require('node:assert/strict'),G=require('../game.js');
+const fs=require('node:fs'),path=require('node:path');
+test('four approved toy bodies, exact socket counts, every bubble fits within its artwork',()=>{
+  assert.deepEqual(G.TOYS.map(t=>[t.id,t.bubbles.length]),[['potion',16],['mushroom',11],['moon',7],['eye',7]]);
+  for(const t of G.TOYS){
+    assert.ok(fs.existsSync(path.join(__dirname,'..',t.asset)));
+    for(const b of t.bubbles){
+      assert.ok(b.x-b.d/2>=0&&b.y-b.d/2>=0&&b.x+b.d/2<=t.w&&b.y+b.d/2<=t.h);
+      assert.ok(fs.existsSync(path.join(__dirname,'..','assets','bubble-'+(b.color==='cream'?'gold':b.color)+'.webp')));
+      for(const other of t.bubbles)if(other.id!==b.id){assert.ok(Math.hypot(b.x-other.x,b.y-other.y)>(b.d+other.d)*.43,'overlapping bubbles: '+t.id)}
+    }
+  }
+});
+test('bubbles pop only once on their face; flip inverts the actual physical toy',()=>{
+  const s=G.fresh();assert.equal(s.selected,'potion');assert.equal(G.pop(s,0),true);assert.equal(G.pop(s,0),false);assert.equal(G.pop(s,99),false);
+  assert.equal(G.flip(s).flipped,true);assert.equal(s.toys.potion.popped[0],false);assert.ok(s.toys.potion.popped.slice(1).every(Boolean));
+  G.flip(s);assert.equal(s.toys.potion.flipped,false);assert.equal(s.toys.potion.popped[0],true);assert.ok(s.toys.potion.popped.slice(1).every(x=>!x));
+  for(let i=0;i<16;i++)G.pop(s,i);G.flip(s);assert.ok(s.toys.potion.popped.every(x=>!x));
+});
+test('switching, saving, and resetting preserve independent toys and mute preference',()=>{
+  const s=G.fresh();G.pop(s,4);G.select(s,'moon');G.pop(s,2);G.flip(s);s.muted=true;
+  assert.equal(G.restore(JSON.stringify(s)).toys.potion.popped[4],true);
+  assert.deepEqual(G.restore(JSON.stringify(s)),s);
+  assert.equal(G.select(s,'nonexistent'),false);
+  const reset=G.reset(s);assert.equal(reset.muted,true);assert.equal(reset.selected,'potion');assert.ok(Object.values(reset.toys).every(t=>!t.flipped&&t.popped.every(x=>!x)));
+  assert.deepEqual(G.restore('invalid json'),G.fresh());
+  assert.deepEqual(G.restore({selected:'missing',toys:{potion:{popped:[true]}}}),G.fresh());
+});
+test('fast swipes cross all bubbles in finger order, but miss off-path bubbles',()=>{
+  const pts=[{id:1,x:30,y:40,r:12},{id:2,x:90,y:40,r:12},{id:3,x:150,y:40,r:12},{id:4,x:90,y:80,r:12}];
+  assert.deepEqual(G.swipeHits(pts,{x:0,y:40},{x:180,y:40}),[1,2,3]);
+  assert.deepEqual(G.swipeHits(pts,{x:180,y:40},{x:0,y:40}),[3,2,1]);
+  assert.deepEqual(G.swipeHits(pts,{x:90,y:40},{x:90,y:40}),[2]);
+  assert.deepEqual(G.swipeHits(pts,{x:0,y:4},{x:180,y:4}),[]);
+});
