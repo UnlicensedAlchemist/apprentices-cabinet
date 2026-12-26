@@ -12,11 +12,13 @@ G.world.icons.forEach((name,i)=>{$('icon-'+i).src=G.asset(name)});
 let state;try{state=G.restore(localStorage.getItem(G.KEY))}catch{state=G.fresh()}
 let items=[],eatenSet=new Set(),mass=0,displayRadius=G.START_RADIUS;
 let vw=1,vh=1,dpr=1,thumbHeight=0,view=G.camera(vw,vh,state.x,state.y,thumbHeight,displayRadius);
-let pointer=null,keys=new Set(),active=new Map(),stars=[],images={},ready=false,last=0,raf=0,finishAt=0,lastSave=0;
+let pointer=null,keys=new Set(),autoTarget=null,active=new Map(),stars=[],images={},ready=false,last=0,raf=0,finishAt=0,lastSave=0;
+// An optional global preference, independent of world progress and restarts.
+let tapMode=false;try{tapMode=localStorage.getItem(G.TAP_MODE_KEY)==='true'}catch{}
 const reduced=matchMedia('(prefers-reduced-motion: reduce)');
 function save(){try{localStorage.setItem(G.KEY,JSON.stringify(state))}catch{}}
 function clearInput(){
-  const previous=pointer;pointer=null;keys.clear();
+  const previous=pointer;pointer=null;keys.clear();autoTarget=null;
   if(previous)try{if(field.hasPointerCapture(previous.id))field.releasePointerCapture(previous.id)}catch{}
 }
 function updateStatus(){
@@ -28,6 +30,7 @@ function updateStatus(){
   $('growth').setAttribute('aria-valuetext',growth.nextMass===null?'Largest size':Math.round(growth.progress*100)+'% to size '+(growth.level+1));
   $('growth-level').textContent=growth.nextMass===null?growth.level:growth.level+1;
   $('status').textContent=G.complete(state)?G.world.title+' cleared':count+' of '+total+' objects collected, size '+growth.level;
+  $('tap-mode').setAttribute('aria-pressed',String(tapMode));
   $('mute').textContent=state.muted?'Sound off':'Sound on';$('mute').setAttribute('aria-pressed',String(state.muted));
 }
 function resetSession(){
@@ -46,13 +49,13 @@ function picture(name,src){return new Promise((resolve,reject)=>{
 async function load(){
   ready=false;$('loading').hidden=false;$('retry').hidden=true;clearInput();
   try{
-    const entries=await Promise.all([picture('board',G.background),...Object.keys(G.TYPES).map(type=>picture(type,G.asset(type)))]);
+    const entries=await Promise.all([picture('board',G.background),...G.artKeys.map(type=>picture(type,G.asset(type)))]);
     images=Object.fromEntries(entries);ready=true;$('loading').hidden=true;resetSession();resize();schedule();
   }catch{$('loading').hidden=true;$('retry').hidden=false}
 }
 function schedule(){if(!raf&&!document.hidden)raf=requestAnimationFrame(tick)}
 function sprite(p,x=G.ground(p).x,y=G.ground(p).y,scale=1,angle=0,opacity=1,shadow=true){
-  const image=images[p.type];if(!image)return;
+  const image=images[G.artKey(p)];if(!image)return;
   const {w,h}=G.artDimensions(p);
   ctx.save();ctx.translate(x,y);ctx.rotate(angle);ctx.globalAlpha=opacity;
   if(shadow&&p.type!=='portal'){
@@ -145,7 +148,15 @@ function tick(now){
   if(!ready||document.hidden)return;
   if(!$('settings').open&&!G.complete(state)){
     const vector=getVector();
-    if(vector)G.moveVector(state,vector,dt,displayRadius);
+    let autoMoving=false,arrived=false;
+    if(keys.size){autoTarget=null;if(vector)G.moveVector(state,vector,dt,displayRadius)}
+    else if(tapMode&&autoTarget){
+      if(autoTarget.id!==null&&eatenSet.has(autoTarget.id))autoTarget=null;
+      else{
+        autoMoving=true;arrived=G.moveToward(state,autoTarget,dt,displayRadius);
+        if(arrived)autoTarget=null;
+      }
+    }else if(!tapMode&&vector)G.moveVector(state,vector,dt,displayRadius);
     const previousLevel=G.growth(mass).level;
     const result=G.advanceAbsorption(state,items,eatenSet,mass,active,dt,displayRadius,reduced.matches);mass=result.mass;
     if(result.eaten.length){
@@ -156,7 +167,7 @@ function tick(now){
       plop();updateStatus();save();
       if(G.complete(state)){clearInput();finishAt=now+(reduced.matches?200:1000);burst(state.x,state.y,now,reduced.matches?12:38,true)}
     }
-    if(vector&&now-lastSave>800){save();lastSave=now}
+    if(arrived||((vector||autoMoving)&&now-lastSave>800)){save();lastSave=now}
   }
   const targetRadius=G.radius(mass);displayRadius=reduced.matches?targetRadius:displayRadius+(targetRadius-displayRadius)*Math.min(1,dt*10);
   if(Math.abs(targetRadius-displayRadius)<.05)displayRadius=targetRadius;
@@ -169,7 +180,14 @@ function tick(now){
 field.addEventListener('pointerdown',e=>{
   if(!ready||G.complete(state)||pointer||$('settings').open||(e.pointerType==='mouse'&&e.button!==0))return;
   e.preventDefault();unlock();
-  pointer={id:e.pointerId,startX:e.clientX,startY:e.clientY,dx:0,dy:0};
+  pointer={id:e.pointerId,startX:e.clientX,startY:e.clientY,dx:0,dy:0,target:null};
+  if(tapMode){
+    // A fresh tap interrupts the previous route. Capture what was under the
+    // finger at touch-down, even if the camera was moving a moment earlier.
+    autoTarget=null;
+    const bounds=field.getBoundingClientRect(),point=G.toWorld(view,e.clientX-bounds.left,e.clientY-bounds.top);
+    pointer.target=G.tapTarget(items,eatenSet,point.x,point.y,14/view.scale);
+  }
   try{field.setPointerCapture(e.pointerId)}catch{}
 });
 field.addEventListener('pointermove',e=>{
@@ -178,17 +196,25 @@ field.addEventListener('pointermove',e=>{
 });
 function end(e){
   if(pointer?.id!==e.pointerId)return;
-  clearInput();save();
+  const target=tapMode&&e.type==='pointerup'&&Math.hypot(pointer.dx,pointer.dy)<=24?pointer.target:null;
+  clearInput();
+  if(target)autoTarget=target;
+  save();
 }
 field.addEventListener('pointerup',end);field.addEventListener('pointercancel',end);field.addEventListener('lostpointercapture',end);
 for(const el of [field]){
-  el.addEventListener('keydown',e=>{if(!['ArrowLeft','ArrowRight','ArrowUp','ArrowDown'].includes(e.key))return;e.preventDefault();unlock();keys.add(e.key)});
+  el.addEventListener('keydown',e=>{if(!['ArrowLeft','ArrowRight','ArrowUp','ArrowDown'].includes(e.key))return;e.preventDefault();unlock();autoTarget=null;keys.add(e.key)});
   el.addEventListener('keyup',e=>{if(keys.delete(e.key)){e.preventDefault();save()}});
   el.addEventListener('blur',()=>keys.clear());
 }
 window.addEventListener('blur',()=>{clearInput();save()});
 $('settings').addEventListener('close',clearInput);
 $('gear').onclick=()=>{clearInput();save();$('settings').showModal()};
+$('tap-mode').onclick=()=>{
+  clearInput();tapMode=!tapMode;
+  try{localStorage.setItem(G.TAP_MODE_KEY,String(tapMode))}catch{}
+  updateStatus();save();if(tapMode)unlock();
+};
 $('close').onclick=()=>$('settings').close();
 $('mute').onclick=()=>{state.muted=!state.muted;updateStatus();save();if(!state.muted)unlock()};
 $('restart').onclick=()=>{state=G.fresh(state.round,state.muted);$('settings').close();resetSession()};

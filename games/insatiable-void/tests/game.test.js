@@ -152,7 +152,7 @@ test('all world selector destinations, original approved artwork and save keys s
   for(const id of Object.keys(G.WORLDS)){
     const game=G.forWorld(id);assert.ok(!keys.has(game.KEY));keys.add(game.KEY);
     assert.ok(html.includes('href="?world='+id+'"'));assert.ok(cabinet.includes("'"+game.KEY+"'"));
-    for(const asset of [game.background,...Object.keys(game.TYPES).map(k=>game.asset(k))]){
+    for(const asset of [game.background,...game.artKeys.map(k=>game.asset(k))]){
       const b=fs.readFileSync(path.join(dir,asset));assert.equal(b.subarray(0,4).toString(),'RIFF');assert.equal(b.subarray(8,12).toString(),'WEBP');
     }
   }
@@ -225,4 +225,50 @@ test('the full canvas is touch-enabled while camera reference and HUD controls r
   assert.match(css,/\.steering\{[^}]*pointer-events:none/);
   assert.match(css,/\.hud>\*\{pointer-events:auto\}/);
   assert.match(css,/\.meters\{[^}]*pointer-events:none/);
+});
+
+
+test('space has all eight planets and Pluto in both board versions without moving or renumbering original items',()=>{
+  const space=G.forWorld('space'),crypto=require('node:crypto'),dir=path.join(__dirname,'..');
+  const expected={1:'d68d0c3e2a0b70107c65093698b6c1c980bf335541b87c9cb30d9956bc3efa0b',
+    2:'276e01112d673b22a106dc04a94c052a8061678fd8944b12421fa4704d6a9d23'};
+  assert.deepEqual([...space.PLANETS].sort(),['earth','jupiter','mars','mercury','neptune','pluto','saturn','uranus','venus']);
+  for(const version of [1,2]){
+    const boards=Array.from({length:10},(_,round)=>space.layout(round,version));
+    for(const items of boards){
+      for(const planet of space.PLANETS){
+        const item=items.find(p=>p.planet===planet);assert.ok(item,planet+' missing');
+        const asset=space.asset(space.artKey(item)),b=fs.readFileSync(path.join(dir,asset));
+        assert.equal(b.subarray(0,4).toString(),'RIFF');assert.equal(b.subarray(8,12).toString(),'WEBP');
+        assert.equal(space.artDimensions(item).w,space.dimensions(item).w);
+        assert.ok(Number.isFinite(space.artDimensions(item).h));
+      }
+      assert.ok(space.isClearable(items));
+    }
+    const physical=boards.map(items=>items.map(({planet,...item})=>item));
+    assert.equal(crypto.createHash('sha256').update(JSON.stringify(physical)).digest('hex'),expected[version]);
+    const state=space.fresh(5,true,version),items=space.layout(5,version);
+    state.eaten=items.filter(p=>p.planet).slice(0,9).map(p=>p.id);
+    assert.deepEqual(space.restore(JSON.stringify(state)),state);
+  }
+});
+test('tap targeting selects real visible artwork, skips swallowed items and supports tapping empty ground',()=>{
+  const items=G.layout(),p=items[0],g=G.ground(p),{w,h}=G.artDimensions(p),eaten=new Set();
+  assert.deepEqual(G.tapTarget([p],eaten,g.x,g.y-.6*h),{id:p.id,x:g.x,y:g.y});
+  assert.equal(G.tapTarget([p],eaten,g.x+w/2+3,g.y,5).id,p.id);
+  eaten.add(p.id);
+  assert.deepEqual(G.tapTarget([p],eaten,g.x,g.y),{id:null,x:g.x,y:g.y});
+  assert.deepEqual(G.tapTarget([],new Set(),100,200),{id:null,x:100,y:200});
+});
+test('tap travel uses existing speed, stops exactly on arrival and cannot bypass size gating',()=>{
+  const sim=session(G),p=sim.items[0],g=G.ground(p),initial={x:sim.state.x,y:sim.state.y};
+  assert.equal(G.moveToward(sim.state,g,.05,G.START_RADIUS),false);
+  assert.ok(Math.abs(Math.hypot(sim.state.x-initial.x,sim.state.y-initial.y)-G.MOVE_SPEED*.05)<1e-5);
+  for(let n=0;n<1000&&!sim.eaten.has(p.id);n++){G.moveToward(sim.state,g,.05,G.START_RADIUS);sim.step(.05)}
+  assert.ok(sim.eaten.has(p.id));
+  assert.equal(G.moveToward(sim.state,g,.05,G.START_RADIUS),true);
+  assert.ok(Math.hypot(sim.state.x-g.x,sim.state.y-g.y)<1e-5);
+  const giant=sim.items.find(p=>p.giant),big=G.ground(giant);
+  for(let n=0;n<1000;n++){G.moveToward(sim.state,big,.05,G.START_RADIUS);sim.step(.05,G.START_RADIUS)}
+  assert.ok(!sim.eaten.has(giant.id),'tap mode cannot swallow an oversized object');
 });

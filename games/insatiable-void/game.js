@@ -36,6 +36,12 @@
     dragon:{title:'Dragon Highlands',names:['ruby','coin','shard','scale','dragon-egg','crystals','golden-egg','baby-dragon','hoard','dragon','amethyst','statue'],hero:'dragon',icons:['dragon-egg','ruby','shard'],palette:'#494f70',edge:'rgba(27,26,52,.28)',border:'rgba(170,146,201,.56)'},
     rainbow:{title:'Rainbow Realm',names:['star','red-crystal','droplet','flower','blue-crystal','cloud','rainbow','cupcake','rainbow-box','unicorn','rainbow-crystals','castle'],hero:'unicorn',icons:['rainbow','droplet','red-crystal'],palette:'#9079ae',edge:'rgba(102,79,144,.22)',border:'rgba(162,117,181,.54)'}
   };
+  // These are visual variants of existing space-world collectible slots,
+  // not new progression tiers. All planets appear on both saved layout versions.
+  const PLANETS=['mercury','venus','earth','mars','jupiter','saturn','uranus','neptune','pluto'];
+  const SMALL_PLANETS=['mercury','venus','earth','mars','uranus','neptune','pluto'];
+  const TAP_MODE_KEY='insatiableVoidTapModeV1';
+  const PLANET_ASPECTS={mercury:235/240,venus:237/240,mars:237/240,uranus:236/240,neptune:236/240,pluto:237/240};
   const ASPECTS={"orchard":{"apple-tree":1.06587,"apple":0.99286,"basket":0.95625,"blueberry":1.03743,"crate":1.05921,"leaf":1.37634,"pear-tree":1.07101,"pear":0.80769,"plum":0.86891,"pumpkin":1.26792,"strawberry":0.86},"space":{"alien-egg":0.84804,"asteroid":1.04545,"blue-planet":0.985,"comet":1.37179,"galaxy":1.05603,"gas-giant":0.98283,"meteor":0.95495,"moon-pebble":1.17568,"moon":1.01794,"ringed-planet":1.46541,"star":1.03681,"ufo":1.23656},"prehistoric":{"amber":1.20468,"ammonite":1.06468,"bone":1.08612,"dino-egg":0.80717,"dinosaur":0.8893,"fern":0.90741,"fossil-rock":0.9955,"geode":1.03017,"giant-fern":1.01533,"hatchling":1.10599,"large-fern":1.14667,"tooth":0.86957},"dragon":{"amethyst":0.98374,"baby-dragon":1.10619,"coin":1.02927,"crystals":1.01402,"dragon-egg":0.83511,"dragon":1.18636,"golden-egg":0.78571,"hoard":1.04327,"ruby":1.0618,"scale":0.80476,"shard":0.66518,"statue":0.85075},"rainbow":{"blue-crystal":0.59504,"castle":0.879,"cloud":1.34463,"cupcake":0.73663,"droplet":0.69604,"flower":1.08571,"rainbow-box":1.0362,"rainbow-crystals":0.79924,"rainbow":1.54037,"red-crystal":0.58577,"star":1.03738,"unicorn":0.84946},"underwater":{"amphora":0.775,"treasure-hoard":1.05098,"large-shell":1.32941,"coral":0.98238,"jellyfish":0.75781,"pearl":1.02299,"purple-coral":0.97015,"sea-glass":0.98788,"shell":1.16043,"spiral-shell":1.05435,"starfish":1.07463,"treasure":1.0}};
   // Width and count are independent of art resolution; one giant uses an
   // existing approved hero illustration at a larger scale (no new art).
@@ -63,8 +69,10 @@
   // Keep the two former creature slots in their original order and with
   // their original physical proportions, mass, and IDs. Only their type
   // and illustration change: both are now inanimate, existing treasures.
-  const artAliases=id==='underwater'?{'large-shell':'shell','treasure-hoard':'treasure'}:{};
+  const artAliases=id==='underwater'?{'large-shell':'shell','treasure-hoard':'treasure'}:id==='space'?{earth:'blue-planet',saturn:'ringed-planet',jupiter:'gas-giant'}:{};
   const artName=type=>artAliases[type]||type;
+  const artKey=p=>p.planet||p.type;
+  const artKeys=[...new Set([...Object.keys(TYPES),...(id==='space'?PLANETS:[])])];
   const asset=type=>type==='portal'||id==='orchard'?'assets/'+type+'.webp':'assets/'+id+'/'+artName(type)+'.webp';
   const clamp=(n,a,b)=>Math.max(a,Math.min(b,n));
   const validRound=n=>Number.isSafeInteger(n)&&n>=0&&n<MAX_ROUND?n:0;
@@ -112,8 +120,8 @@
   // The reused illustrations keep their natural proportions. Their width
   // remains exactly the physical slot width so swallowing fit is unchanged.
   function artDimensions(p){
-    const size=dimensions(p),name=artName(p.type);
-    return name===p.type?size:{w:size.w,h:size.w/ASPECTS[id][name]};
+    const size=dimensions(p),name=artName(artKey(p));
+    return name===p.type?size:{w:size.w,h:size.w/(ASPECTS[id][name]||PLANET_ASPECTS[name])};
   }
   // The apparent width and projected ground footprint govern fit. Tall
   // objects can rotate into the void; they do not need to fit upright.
@@ -133,8 +141,20 @@
       return {...replacement,need:requiredRadius(replacement)};
     });
   }
+  function planetVariants(items){
+    if(id!=='space')return items;
+    let small=0;
+    // Leave every original slot's coordinates, physical footprint, ID, mass,
+    // and ordering intact. The former blue planets get a stable mix of
+    // seven smaller world illustrations; Saturn and Jupiter retain their art.
+    return items.map(p=>{
+      const planet=p.type==='blue-planet'?SMALL_PLANETS[small++%SMALL_PLANETS.length]:
+        p.type==='ringed-planet'?'saturn':p.type==='gas-giant'?'jupiter':null;
+      return planet?{...p,planet}:p;
+    });
+  }
   function layout(round=0,layoutVersion=2){
-    if(layoutVersion===1)return withoutStationaryHoles(legacyLayout(round));
+    if(layoutVersion===1)return planetVariants(withoutStationaryHoles(legacyLayout(round)));
     round=validRound(round);
     const rand=rng(round*337+91371+Object.keys(WORLDS).indexOf(id)*131071),items=[];
     const remaining=Object.fromEntries(Object.entries(expanded).map(([k,v])=>[k,v.count]));
@@ -180,7 +200,7 @@
         add(type,chosen.x,chosen.y);placed++;
       }
     }
-    return withoutStationaryHoles(items);
+    return planetVariants(withoutStationaryHoles(items));
   }
   function massFor(items,eaten){const ids=new Set(eaten);return items.reduce((n,p)=>n+(ids.has(p.id)?p.mass:0),0)}
   function growth(mass){let i=0;while(i+1<GROWTH.length&&mass>=GROWTH[i+1].mass)i++;const current=GROWTH[i],next=GROWTH[i+1];return {level:i+1,radius:current.r,progress:next?clamp((mass-current.mass)/(next.mass-current.mass),0,1):1,nextMass:next?.mass??null}}
@@ -232,6 +252,32 @@
     state.y=clamp(state.y+vector.y*travel,0,bounds.h);
     return oldX!==state.x||oldY!==state.y;
   }
+  // Tap-to-collect hit-tests the actual visible sprite, not just its ground
+  // pivot. Reverse draw order gives foreground items priority; a small
+  // screen-scaled tolerance makes tapping tiny items forgiving.
+  function tapTarget(items,eaten,x,y,tolerance=0){
+    let nearest=null,best=Infinity;
+    for(let i=items.length-1;i>=0;i--){
+      const p=items[i];if(eaten.has(p.id))continue;
+      const g=ground(p),{w,h}=artDimensions(p);
+      const left=g.x-w/2,right=g.x+w/2,top=g.y-h*.68,bottom=g.y+h*.32;
+      if(x>=left&&x<=right&&y>=top&&y<=bottom)return {id:p.id,x:g.x,y:g.y};
+      const d=Math.hypot(x-clamp(x,left,right),y-clamp(y,top,bottom));
+      if(d<=tolerance&&d<best){best=d;nearest={id:p.id,x:g.x,y:g.y}}
+    }
+    return nearest||{id:null,x,y};
+  }
+  // Same movement speed as drag mode and no overshoot, even at the largest
+  // zoom or when the render frame rate changes.
+  function moveToward(state,target,dt,r=START_RADIUS){
+    const bounds=boardSize(state),x=clamp(target.x,0,bounds.w),y=clamp(target.y,0,bounds.h);
+    const dx=x-state.x,dy=y-state.y,d=Math.hypot(dx,dy),max=MOVE_SPEED*zoomFactor(r)*clamp(dt,0,.075);
+    if(d<1e-6)return true;
+    if(max<=0)return false;
+    const step=Math.min(1,d/max);
+    moveVector(state,{x:dx/d*step,y:dy/d*step},dt,r);
+    return Math.hypot(x-state.x,y-state.y)<1e-5;
+  }
   // Each item enters a reversible rim contact, then a committed tipping
   // and dropping animation. Completion and growth occur only after descent.
   function advanceAbsorption(state,items,eatenSet,mass,active,dt,r=radius(mass),reduced=false){
@@ -277,7 +323,7 @@
     }
     return true;
   }
-  return {id,world,WORLDS,forWorld:makeWorld,background,asset,W,H,BASE_W,BASE_H,OPENING_RATIO,ART_WIDTH_RATIO,KEY,VERSION,START,START_RADIUS,MAX_RADIUS,MOVE_SPEED,MAX_ROUND,TYPES,TOTAL,LEGACY_TOTAL,GROWTH,clamp,layout,legacyLayout,boardSize,itemTotal,dimensions,artDimensions,ground,requiredRadius,massFor,growth,radius,canEat,intersects,fresh,restore,next,camera,toWorld,steering,moveVector,advanceAbsorption,absorptionPose,complete,isClearable};
+  return {id,world,WORLDS,forWorld:makeWorld,background,asset,artKey,artKeys,PLANETS,TAP_MODE_KEY,W,H,BASE_W,BASE_H,OPENING_RATIO,ART_WIDTH_RATIO,KEY,VERSION,START,START_RADIUS,MAX_RADIUS,MOVE_SPEED,MAX_ROUND,TYPES,TOTAL,LEGACY_TOTAL,GROWTH,clamp,layout,legacyLayout,boardSize,itemTotal,dimensions,artDimensions,ground,requiredRadius,massFor,growth,radius,canEat,intersects,fresh,restore,next,camera,toWorld,steering,moveVector,tapTarget,moveToward,advanceAbsorption,absorptionPose,complete,isClearable};
   }
   return makeWorld();
 });
