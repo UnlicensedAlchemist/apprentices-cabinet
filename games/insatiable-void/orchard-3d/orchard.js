@@ -81,5 +81,5 @@ function populate(patch,add){
  patch("pumpkin",["pumpkin","pumpkinGold"],0,17.8,3,2,3.35,1.45,3.80);
  add("pumpkin","pumpkin",0,-20,2.45,5.1);
 }
-globalThis.Orchard3D={palette,models,populate};
+globalThis.VoidWorld3D={id:"orchard",rootId:"void-orchard",collectible:"fruit",palette,models,populate};
 })();

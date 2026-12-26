@@ -87,3 +87,7 @@ dialog .secondary{background:#ead1a2;color:#432c1c}
 .orchard-3d-link{flex:none;display:flex;align-items:center;justify-content:center;gap:8px;min-height:48px;padding:4px 12px;text-align:center;color:#fff1d4;text-decoration:none;background:linear-gradient(#775137,#462d20);border:3px double #e2b56d;border-radius:12px;font-size:clamp(14px,2.2vw,21px);font-weight:bold;touch-action:manipulation}
 .orchard-3d-link img{width:32px;height:32px;object-fit:contain}.orchard-3d-link span{font-size:22px}
 .orchard-3d-link:focus-visible{outline:3px solid #fff6d2;outline-offset:2px}
+
+.world-3d-links{flex:none;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.world-3d-links .orchard-3d-link{line-height:1.12;min-width:0;padding:5px 6px;font-size:clamp(12px,2vw,20px)}
+@media(max-width:420px){.world-3d-links .orchard-3d-link{gap:4px}.world-3d-links .orchard-3d-link img{width:26px;height:26px}.world-3d-links .orchard-3d-link span{font-size:17px}}
