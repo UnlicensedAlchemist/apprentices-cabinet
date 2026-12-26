@@ -1,11 +1,12 @@
 (()=>{
   "use strict";
-  const root=document.getElementById("void-orchard");
+  const world=VoidWorld3D;
+  const root=document.getElementById(world.rootId);
   const canvas=root.querySelector("canvas"),ctx=canvas.getContext("2d",{alpha:false});
   const countEl=root.querySelector("[data-count]"),levelEl=root.querySelector("[data-level]"),tip=root.querySelector(".tip"),clear=root.querySelector(".clear");
   const tapButton=root.querySelector(".tap-mode"),notice=root.querySelector(".notice");
   const settings=document.getElementById("settings"),restart=document.getElementById("restart"),cancel=document.getElementById("cancel"),confirm=document.getElementById("confirm");
-  const SAVE_KEY="insatiableVoid3DV1:orchard",MODE_KEY="insatiableVoidTapModeV1";
+  const SAVE_KEY="insatiableVoid3DV1:"+world.id,MODE_KEY="insatiableVoidTapModeV1";
   let tapMode=false,round=1,saveAllowed=true,lastSave=0;
   try{tapMode=localStorage.getItem(MODE_KEY)==="true"}catch{}
   const fpsEl=root.querySelector("[data-fps]");
@@ -16,7 +17,7 @@
   const hole={x:0,z:0,r:1.0,vx:0,vz:0};
   const limits={x:20.5,z:23};
   const levels=[{m:0,r:1},{m:12,r:1.32},{m:36,r:1.75},{m:82,r:2.35},{m:150,r:3.05},{m:245,r:3.85},{m:395,r:4.8},{m:620,r:5.8}];
-  const {palette,models,populate}=Orchard3D;
+  const {palette,models,populate}=world;
   function rnd(){seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296;}
   function tone(rgb,s){return "rgb("+rgb.map(v=>Math.round(clamp(v*s,0,255))).join(",")+")";}
   function add(type,color,x,z,r,h,bottom=0){
@@ -27,7 +28,9 @@
       const px=x+(col-(cols-1)/2)*spacing,pz=z+(row-(rows-1)/2)*spacing;
       const c=Array.isArray(color)?color[(row+col)%color.length]:color;
       const s=.92+rnd()*.13;
-      for(let k=0;k<stack;k++)add(type,c,px,pz,r*s,h,k*h);
+      const t=Array.isArray(type)?type[(row*cols+col)%type.length]:type;
+      const actualH=world.heightFor?world.heightFor(t,r*s,h):h;
+      for(let k=0;k<stack;k++)add(t,c,px,pz,r*s,actualH,k*actualH);
     }
   }
   function setup(){
@@ -38,7 +41,7 @@
   function updateHUD(){countEl.textContent=count+" / "+items.length;levelEl.textContent=level+1;clear.hidden=count!==items.length;}
   function updateMode(){
     tapButton.setAttribute("aria-pressed",String(tapMode));
-    tip.textContent=tapMode?"Tap fruit to collect it":"Drag anywhere to steer";
+    tip.textContent=tapMode?"Tap "+world.collectible+" to collect it":"Drag anywhere to steer";
     tip.hidden=false;
   }
   function warning(message){notice.textContent=message;notice.hidden=false;}
@@ -199,20 +202,21 @@
   }
   function path(points){ctx.beginPath();ctx.moveTo(...points[0]);for(let i=1;i<points.length;i++)ctx.lineTo(...points[i]);ctx.closePath();}
   function ground(){
-    ctx.fillStyle="#324d48";ctx.fillRect(0,0,W,H);
+    const groundColors=world.ground||{outer:"#324d48",stops:["#bccda8","#a9bf9b","#95ac91"],border:"#526f5960",lines:"#526f5923",dots:"#e6eed324",shadow:"47,64,45"};
+    ctx.fillStyle=groundColors.outer;ctx.fillRect(0,0,W,H);
     const p0=project(-limits.x-1,0,-limits.z-1),p1=project(limits.x+1,0,limits.z+1);
-    const g=ctx.createLinearGradient(0,0,W,H);g.addColorStop(0,"#bccda8");g.addColorStop(.55,"#a9bf9b");g.addColorStop(1,"#95ac91");
+    const g=ctx.createLinearGradient(0,0,W,H);g.addColorStop(0,groundColors.stops[0]);g.addColorStop(.55,groundColors.stops[1]);g.addColorStop(1,groundColors.stops[2]);
     ctx.fillStyle=g;ctx.fillRect(p0[0],p0[1],p1[0]-p0[0],p1[1]-p0[1]);
-    ctx.strokeStyle="#526f5960";ctx.lineWidth=2;ctx.strokeRect(p0[0]+3,p0[1]+3,p1[0]-p0[0]-6,p1[1]-p0[1]-6);
+    ctx.strokeStyle=groundColors.border;ctx.lineWidth=2;ctx.strokeRect(p0[0]+3,p0[1]+3,p1[0]-p0[0]-6,p1[1]-p0[1]-6);
     // Quiet tile lines, subtle enough that collectibles remain the focus.
-    ctx.strokeStyle="#526f5923";ctx.lineWidth=1;
+    ctx.strokeStyle=groundColors.lines;ctx.lineWidth=1;
     let x0=Math.max(-20,Math.floor((cx-W/scale/2)/4)*4),x1=Math.min(20,cx+W/scale/2+4);
     let z0=Math.max(-24,Math.floor((cz-H/scale/tilt*.55)/4)*4),z1=Math.min(24,cz+H/scale/tilt*.45+4);
     ctx.beginPath();
     for(let x=x0;x<=x1;x+=4){ctx.moveTo(...project(x,0,-24));ctx.lineTo(...project(x,0,24));}
     for(let z=z0;z<=z1;z+=4){ctx.moveTo(...project(-21.5,0,z));ctx.lineTo(...project(21.5,0,z));}
     ctx.stroke();
-    ctx.fillStyle="#e6eed324";for(let x=x0;x<=x1;x+=4)for(let z=z0;z<=z1;z+=4){const [a,b]=project(x,0,z);ctx.beginPath();ctx.arc(a,b,1.8,0,TAU);ctx.fill();}
+    ctx.fillStyle=groundColors.dots;for(let x=x0;x<=x1;x+=4)for(let z=z0;z<=z1;z+=4){const [a,b]=project(x,0,z);ctx.beginPath();ctx.arc(a,b,1.8,0,TAU);ctx.fill();}
   }
   function renderHole(){
     const r=hole.r,[x,y]=project(hole.x,0,hole.z);
@@ -290,7 +294,7 @@
     for(const o of visible){
       const opacity=o.fall?clamp(1-o.fall*5.5,0,1):1;
       if(opacity<=0)continue;
-      const p=project(o.x,0,o.z);ctx.fillStyle="rgba(47,64,45,"+(.14*opacity)+")";
+      const p=project(o.x,0,o.z);ctx.fillStyle="rgba("+(world.ground?.shadow||"47,64,45")+","+(.14*opacity)+")";
       ctx.beginPath();ctx.ellipse(p[0]+o.r*scale*.20,p[1]+o.r*scale*.15,o.r*scale*.91,o.r*scale*.58,0,0,TAU);ctx.fill();
     }
     const [hx,hz]=renderHole();
@@ -343,7 +347,7 @@
     if(tapMode&&e.type==="pointerup"&&!pointer.moved){
       const o=targetAt(point(e));
       if(o&&o.r<levels[level].r*.88)destination={x:o.x,z:o.z,object:o};
-      else if(o){tip.textContent="Collect smaller fruit to grow";tip.hidden=false;}
+      else if(o){tip.textContent="Collect smaller "+world.collectible+" to grow";tip.hidden=false;}
     }
     pointer=null;
     try{if(canvas.hasPointerCapture(e.pointerId))canvas.releasePointerCapture(e.pointerId)}catch{}

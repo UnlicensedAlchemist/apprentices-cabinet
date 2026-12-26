@@ -20,3 +20,7 @@ node --test games/insatiable-void/orchard-3d/tests/play.test.cjs games/insatiabl
 41 automated tests passed, including full-board clearance, contact and fall continuity, saved state isolation/restoration, touch and mode switching, background pause, settings, simulated portrait/landscape projection, model bounds, refresh-rate independence, and regression tests for six 2D worlds and the lab. Projected canvas geometry was inspected as rasterized drawing traces at 390×820 and 1024×768; those are not real browser screenshots or device measurements.
 
 Outstanding: Jade/Rory's actual iPad run of the styled board, visual approval, and feedback on fruit recognizability, camera, touch behavior and FPS. This first 3D board repeats the same layout and is silent, matching the lab baseline; variable layouts and sound effects are separate future considerations. It is locally self-contained but browser offline caching is not guaranteed by this change.
+
+## Shared engine
+
+Cosmic Playground 3D loads this same `play.js` and CSS with its own `VoidWorld3D` theme (palette, mesh catalog, population, optional per-type height and ground colors). No changes to orchard layout, assets, save key, growth or physics tuning.
