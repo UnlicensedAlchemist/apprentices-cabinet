@@ -9,7 +9,7 @@ test("cosmic world shares the proven engine and retains all eight planets plus P
  assert.equal(d.items.at(-1).type,"sun");assert.ok(d.items.at(-1).r>Math.max(...d.items.slice(0,-1).map(o=>o.r)));
  for(const name of h.world.planetNames)assert.ok(d.items.some(o=>o.type===name&&o.r>.8),name+" has a larger collectible");
  const html=fs.readFileSync(path.join(__dirname,"../index.html"),"utf8");
- assert.match(html,/src="..\/orchard-3d\/play\.js\?v=2"/);
+ assert.match(html,/src="..\/orchard-3d\/play\.js\?v=3"/);
  assert.match(html,/src="space\.js\?v=1"/);
 });
 test("distinct colored faces and real ring gaps; all model corners fit physics envelope",()=>{

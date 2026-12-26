@@ -8,8 +8,8 @@ const {harness}=require('./harness.cjs');
 test('standalone full-viewport page is isolated and loads only its own local files',()=>{
   assert.match(html,/<!doctype html>/i);
   assert.match(html,/viewport-fit=cover/);
-  assert.match(html,/src="play\.js\?v=2"/);
-  assert.match(html,/href="style\.css\?v=1"/);
+  assert.match(html,/src="play\.js\?v=3"/);
+  assert.match(html,/href="style\.css\?v=3"/);
   assert.match(css,/html,body\s*\{[^}]*overflow:hidden/);
   assert.match(css,/#void-orchard\s*\{[^}]*height:100dvh/);
   assert.match(css,/canvas\s*\{[^}]*touch-action:none/);
