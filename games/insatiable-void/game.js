@@ -31,12 +31,12 @@
   const WORLDS={
     orchard:{title:'Enchanted Orchard',names:null,hero:'apple-tree',icons:['strawberry','blueberry','plum'],palette:'#526a38',edge:'rgba(47,65,30,.22)',border:'rgba(99,80,37,.48)'},
     space:{title:'Cosmic Playground',names:['star','moon-pebble','comet','asteroid','ringed-planet','blue-planet','alien-egg','moon','ufo','gas-giant','galaxy','meteor'],hero:'gas-giant',icons:['star','ringed-planet','comet'],palette:'#273359',edge:'rgba(10,16,47,.32)',border:'rgba(199,167,241,.52)'},
-    underwater:{title:'Underwater Kingdom',names:['pearl','shell','starfish','sea-glass','spiral-shell','baby-axolotl','jellyfish','coral','treasure','axolotl','purple-coral','amphora'],hero:'axolotl',icons:['shell','baby-axolotl','starfish'],palette:'#38898b',edge:'rgba(17,66,83,.30)',border:'rgba(50,127,133,.60)'},
+    underwater:{title:'Underwater Kingdom',names:['pearl','shell','starfish','sea-glass','spiral-shell','large-shell','jellyfish','coral','treasure','treasure-hoard','purple-coral','amphora'],hero:'treasure-hoard',icons:['shell','sea-glass','starfish'],palette:'#38898b',edge:'rgba(17,66,83,.30)',border:'rgba(50,127,133,.60)'},
     prehistoric:{title:'Prehistoric Valley',names:['amber','tooth','fern','ammonite','dino-egg','bone','large-fern','hatchling','fossil-rock','dinosaur','giant-fern','geode'],hero:'dinosaur',icons:['dino-egg','ammonite','amber'],palette:'#707d3b',edge:'rgba(44,56,22,.25)',border:'rgba(103,80,42,.50)'},
     dragon:{title:'Dragon Highlands',names:['ruby','coin','shard','scale','dragon-egg','crystals','golden-egg','baby-dragon','hoard','dragon','amethyst','statue'],hero:'dragon',icons:['dragon-egg','ruby','shard'],palette:'#494f70',edge:'rgba(27,26,52,.28)',border:'rgba(170,146,201,.56)'},
     rainbow:{title:'Rainbow Realm',names:['star','red-crystal','droplet','flower','blue-crystal','cloud','rainbow','cupcake','rainbow-box','unicorn','rainbow-crystals','castle'],hero:'unicorn',icons:['rainbow','droplet','red-crystal'],palette:'#9079ae',edge:'rgba(102,79,144,.22)',border:'rgba(162,117,181,.54)'}
   };
-  const ASPECTS={"orchard":{"apple-tree":1.06587,"apple":0.99286,"basket":0.95625,"blueberry":1.03743,"crate":1.05921,"leaf":1.37634,"pear-tree":1.07101,"pear":0.80769,"plum":0.86891,"pumpkin":1.26792,"strawberry":0.86},"space":{"alien-egg":0.84804,"asteroid":1.04545,"blue-planet":0.985,"comet":1.37179,"galaxy":1.05603,"gas-giant":0.98283,"meteor":0.95495,"moon-pebble":1.17568,"moon":1.01794,"ringed-planet":1.46541,"star":1.03681,"ufo":1.23656},"prehistoric":{"amber":1.20468,"ammonite":1.06468,"bone":1.08612,"dino-egg":0.80717,"dinosaur":0.8893,"fern":0.90741,"fossil-rock":0.9955,"geode":1.03017,"giant-fern":1.01533,"hatchling":1.10599,"large-fern":1.14667,"tooth":0.86957},"dragon":{"amethyst":0.98374,"baby-dragon":1.10619,"coin":1.02927,"crystals":1.01402,"dragon-egg":0.83511,"dragon":1.18636,"golden-egg":0.78571,"hoard":1.04327,"ruby":1.0618,"scale":0.80476,"shard":0.66518,"statue":0.85075},"rainbow":{"blue-crystal":0.59504,"castle":0.879,"cloud":1.34463,"cupcake":0.73663,"droplet":0.69604,"flower":1.08571,"rainbow-box":1.0362,"rainbow-crystals":0.79924,"rainbow":1.54037,"red-crystal":0.58577,"star":1.03738,"unicorn":0.84946},"underwater":{"amphora":0.775,"axolotl":1.05098,"baby-axolotl":1.32941,"coral":0.98238,"jellyfish":0.75781,"pearl":1.02299,"purple-coral":0.97015,"sea-glass":0.98788,"shell":1.16043,"spiral-shell":1.05435,"starfish":1.07463,"treasure":1.0}};
+  const ASPECTS={"orchard":{"apple-tree":1.06587,"apple":0.99286,"basket":0.95625,"blueberry":1.03743,"crate":1.05921,"leaf":1.37634,"pear-tree":1.07101,"pear":0.80769,"plum":0.86891,"pumpkin":1.26792,"strawberry":0.86},"space":{"alien-egg":0.84804,"asteroid":1.04545,"blue-planet":0.985,"comet":1.37179,"galaxy":1.05603,"gas-giant":0.98283,"meteor":0.95495,"moon-pebble":1.17568,"moon":1.01794,"ringed-planet":1.46541,"star":1.03681,"ufo":1.23656},"prehistoric":{"amber":1.20468,"ammonite":1.06468,"bone":1.08612,"dino-egg":0.80717,"dinosaur":0.8893,"fern":0.90741,"fossil-rock":0.9955,"geode":1.03017,"giant-fern":1.01533,"hatchling":1.10599,"large-fern":1.14667,"tooth":0.86957},"dragon":{"amethyst":0.98374,"baby-dragon":1.10619,"coin":1.02927,"crystals":1.01402,"dragon-egg":0.83511,"dragon":1.18636,"golden-egg":0.78571,"hoard":1.04327,"ruby":1.0618,"scale":0.80476,"shard":0.66518,"statue":0.85075},"rainbow":{"blue-crystal":0.59504,"castle":0.879,"cloud":1.34463,"cupcake":0.73663,"droplet":0.69604,"flower":1.08571,"rainbow-box":1.0362,"rainbow-crystals":0.79924,"rainbow":1.54037,"red-crystal":0.58577,"star":1.03738,"unicorn":0.84946},"underwater":{"amphora":0.775,"treasure-hoard":1.05098,"large-shell":1.32941,"coral":0.98238,"jellyfish":0.75781,"pearl":1.02299,"purple-coral":0.97015,"sea-glass":0.98788,"shell":1.16043,"spiral-shell":1.05435,"starfish":1.07463,"treasure":1.0}};
   // Width and count are independent of art resolution; one giant uses an
   // existing approved hero illustration at a larger scale (no new art).
   const EXPANDED=[{w:23,count:64,mass:1},{w:29,count:66,mass:1},{w:43,count:52,mass:2},{w:65,count:42,mass:3},{w:89,count:32,mass:4},{w:101,count:28,mass:4},{w:144,count:22,mass:8},{w:166,count:14,mass:9},{w:207,count:8,mass:12},{w:268,count:5,mass:20},{w:285,count:4,mass:22}];
@@ -60,7 +60,12 @@
   const TOTAL=Object.values(expanded).reduce((a,t)=>a+t.count,0)+1;
   const starter=world.names?{leaf:world.names[0],blueberry:world.names[1],strawberry:world.names[2]}:{leaf:'leaf',blueberry:'blueberry',strawberry:'strawberry'};
   const background=id==='orchard'?'assets/orchard.webp':'assets/'+id+'/board.webp';
-  const asset=type=>type==='portal'||id==='orchard'?'assets/'+type+'.webp':'assets/'+id+'/'+type+'.webp';
+  // Keep the two former creature slots in their original order and with
+  // their original physical proportions, mass, and IDs. Only their type
+  // and illustration change: both are now inanimate, existing treasures.
+  const artAliases=id==='underwater'?{'large-shell':'shell','treasure-hoard':'treasure'}:{};
+  const artName=type=>artAliases[type]||type;
+  const asset=type=>type==='portal'||id==='orchard'?'assets/'+type+'.webp':'assets/'+id+'/'+artName(type)+'.webp';
   const clamp=(n,a,b)=>Math.max(a,Math.min(b,n));
   const validRound=n=>Number.isSafeInteger(n)&&n>=0&&n<MAX_ROUND?n:0;
   function rng(seed){let t=(seed+1)>>>0;return ()=>{t=(Math.imul(t,1664525)+1013904223)>>>0;return t/4294967296}}
@@ -103,6 +108,12 @@
   function dimensions(p){
     const ratio=p.type==='portal'?337/213:ASPECTS[id][p.type];
     const w=Math.min(p.w,p.h*ratio);return {w,h:w/ratio};
+  }
+  // The reused illustrations keep their natural proportions. Their width
+  // remains exactly the physical slot width so swallowing fit is unchanged.
+  function artDimensions(p){
+    const size=dimensions(p),name=artName(p.type);
+    return name===p.type?size:{w:size.w,h:size.w/ASPECTS[id][name]};
   }
   // The apparent width and projected ground footprint govern fit. Tall
   // objects can rotate into the void; they do not need to fit upright.
@@ -266,7 +277,7 @@
     }
     return true;
   }
-  return {id,world,WORLDS,forWorld:makeWorld,background,asset,W,H,BASE_W,BASE_H,OPENING_RATIO,ART_WIDTH_RATIO,KEY,VERSION,START,START_RADIUS,MAX_RADIUS,MOVE_SPEED,MAX_ROUND,TYPES,TOTAL,LEGACY_TOTAL,GROWTH,clamp,layout,legacyLayout,boardSize,itemTotal,dimensions,ground,requiredRadius,massFor,growth,radius,canEat,intersects,fresh,restore,next,camera,toWorld,steering,moveVector,advanceAbsorption,absorptionPose,complete,isClearable};
+  return {id,world,WORLDS,forWorld:makeWorld,background,asset,W,H,BASE_W,BASE_H,OPENING_RATIO,ART_WIDTH_RATIO,KEY,VERSION,START,START_RADIUS,MAX_RADIUS,MOVE_SPEED,MAX_ROUND,TYPES,TOTAL,LEGACY_TOTAL,GROWTH,clamp,layout,legacyLayout,boardSize,itemTotal,dimensions,artDimensions,ground,requiredRadius,massFor,growth,radius,canEat,intersects,fresh,restore,next,camera,toWorld,steering,moveVector,advanceAbsorption,absorptionPose,complete,isClearable};
   }
   return makeWorld();
 });

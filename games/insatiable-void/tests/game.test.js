@@ -186,3 +186,43 @@ test('stationary portal slots retain earned growth in old saves but no other por
     assert.equal(game.itemTotal(migrated),old.length);
   }
 });
+
+
+test('underwater replaces both axolotl tiers and giant with approved treasures while preserving all saved slots',()=>{
+  const U=G.forWorld('underwater'),crypto=require('node:crypto');
+  // Baseline hashes from the prior release over ten seeds per layout version,
+  // with ONLY the two creature type labels renamed to their replacements.
+  const expected={1:'c9469542685e6444e4734d844fc4ef2d30a61fbfaf877d2ff9202e3a16d05763',
+    2:'9564acbe6cfa7c76f746536f58fda1b2f97b0344d41adfb03e8f9e94cd548595'};
+  assert.equal(U.asset('large-shell'),'assets/underwater/shell.webp');
+  assert.equal(U.asset('treasure-hoard'),'assets/underwater/treasure.webp');
+  assert.ok(Object.keys(U.TYPES).every(type=>!type.includes('axolotl')));
+  assert.ok(U.world.icons.every(type=>!type.includes('axolotl')));
+  for(const version of [1,2]){
+    const boards=Array.from({length:10},(_,n)=>U.layout(n,version));
+    assert.equal(crypto.createHash('sha256').update(JSON.stringify(boards)).digest('hex'),expected[version]);
+    for(const items of boards)for(const item of items)if(['large-shell','treasure-hoard'].includes(item.type)){
+      assert.ok(!U.asset(item.type).includes('axolotl'));
+      const art=U.artDimensions(item),physical=U.dimensions(item);
+      assert.equal(art.w,physical.w);
+      assert.ok(Math.abs(art.w/art.h-(item.type==='large-shell'?1.16043:1))<1e-6);
+    }
+    const state=U.fresh(5,true,version),items=U.layout(5,version);
+    state.eaten=items.filter(p=>['large-shell','treasure-hoard'].includes(p.type)).map(p=>p.id);
+    assert.deepEqual(U.restore(JSON.stringify(state)),state);
+    assert.equal(U.massFor(items,state.eaten),items.filter(p=>state.eaten.includes(p.id)).reduce((total,p)=>total+p.mass,0));
+  }
+  assert.equal(U.layout().find(p=>p.giant).type,'treasure-hoard');
+  const html=fs.readFileSync(path.join(__dirname,'..','index.html'),'utf8');
+  assert.ok(!html.includes('underwater/axolotl.webp'));
+  assert.ok(html.includes('underwater/treasure.webp'));
+});
+test('the full canvas is touch-enabled while camera reference and HUD controls retain their layering',()=>{
+  const dir=path.join(__dirname,'..'),html=fs.readFileSync(path.join(dir,'index.html'),'utf8'),css=fs.readFileSync(path.join(dir,'style.css'),'utf8');
+  assert.match(html,/<canvas id="field"[^>]*drag anywhere on the playfield/);
+  assert.match(html,/<div class="steering" id="steering" aria-hidden="true">/);
+  assert.match(css,/#field\{[^}]*touch-action:none/);
+  assert.match(css,/\.steering\{[^}]*pointer-events:none/);
+  assert.match(css,/\.hud>\*\{pointer-events:auto\}/);
+  assert.match(css,/\.meters\{[^}]*pointer-events:none/);
+});

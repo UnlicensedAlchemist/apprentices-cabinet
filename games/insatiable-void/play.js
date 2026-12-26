@@ -16,7 +16,8 @@ let pointer=null,keys=new Set(),active=new Map(),stars=[],images={},ready=false,
 const reduced=matchMedia('(prefers-reduced-motion: reduce)');
 function save(){try{localStorage.setItem(G.KEY,JSON.stringify(state))}catch{}}
 function clearInput(){
-  pointer=null;keys.clear();
+  const previous=pointer;pointer=null;keys.clear();
+  if(previous)try{if(field.hasPointerCapture(previous.id))field.releasePointerCapture(previous.id)}catch{}
 }
 function updateStatus(){
   const count=state.eaten.length,total=G.itemTotal(state),growth=G.growth(mass);
@@ -52,7 +53,7 @@ async function load(){
 function schedule(){if(!raf&&!document.hidden)raf=requestAnimationFrame(tick)}
 function sprite(p,x=G.ground(p).x,y=G.ground(p).y,scale=1,angle=0,opacity=1,shadow=true){
   const image=images[p.type];if(!image)return;
-  const {w,h}=G.dimensions(p);
+  const {w,h}=G.artDimensions(p);
   ctx.save();ctx.translate(x,y);ctx.rotate(angle);ctx.globalAlpha=opacity;
   if(shadow&&p.type!=='portal'){
     ctx.fillStyle='rgba(52,66,24,.17)';ctx.beginPath();ctx.ellipse(0,h*.11*scale,w*.35*scale,Math.max(2,h*.11*scale),0,0,Math.PI*2);ctx.fill();
@@ -163,24 +164,24 @@ function tick(now){
   if(finishAt&&now>=finishAt){finishAt=0;$('completion').hidden=false}
   draw(now);schedule();
 }
-const point=e=>{const r=steer.getBoundingClientRect();return{x:e.clientX-r.left,y:e.clientY-r.top,w:r.width,h:r.height}};
-steer.addEventListener('pointerdown',e=>{
+// A floating, invisible analog origin follows the initial touch anywhere
+// on the playfield, with the same speed and dead zone as the previous strip.
+field.addEventListener('pointerdown',e=>{
   if(!ready||G.complete(state)||pointer||$('settings').open||(e.pointerType==='mouse'&&e.button!==0))return;
-  e.preventDefault();unlock();const p=point(e);
-  pointer={id:e.pointerId,startX:p.x,startY:p.y,dx:0,dy:0};
-  // Invisible analog origin: the thumb can begin anywhere in the bottom strip.
-  try{steer.setPointerCapture(e.pointerId)}catch{}
+  e.preventDefault();unlock();
+  pointer={id:e.pointerId,startX:e.clientX,startY:e.clientY,dx:0,dy:0};
+  try{field.setPointerCapture(e.pointerId)}catch{}
 });
-steer.addEventListener('pointermove',e=>{
+field.addEventListener('pointermove',e=>{
   if(pointer?.id!==e.pointerId)return;
-  const p=point(e);pointer.dx=p.x-pointer.startX;pointer.dy=p.y-pointer.startY;
+  e.preventDefault();pointer.dx=e.clientX-pointer.startX;pointer.dy=e.clientY-pointer.startY;
 });
 function end(e){
   if(pointer?.id!==e.pointerId)return;
   clearInput();save();
 }
-steer.addEventListener('pointerup',end);steer.addEventListener('pointercancel',end);steer.addEventListener('lostpointercapture',end);
-for(const el of [field,steer]){
+field.addEventListener('pointerup',end);field.addEventListener('pointercancel',end);field.addEventListener('lostpointercapture',end);
+for(const el of [field]){
   el.addEventListener('keydown',e=>{if(!['ArrowLeft','ArrowRight','ArrowUp','ArrowDown'].includes(e.key))return;e.preventDefault();unlock();keys.add(e.key)});
   el.addEventListener('keyup',e=>{if(keys.delete(e.key)){e.preventDefault();save()}});
   el.addEventListener('blur',()=>keys.clear());
