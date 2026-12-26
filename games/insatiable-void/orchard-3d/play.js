@@ -18,6 +18,41 @@
   const limits={x:20.5,z:23};
   const levels=[{m:0,r:1},{m:12,r:1.32},{m:36,r:1.75},{m:82,r:2.35},{m:150,r:3.05},{m:245,r:3.85},{m:395,r:4.8},{m:620,r:5.8}];
   const {palette,models,populate}=world;
+  const graphics=document.getElementById("graphics"),GRAPHICS_KEY="insatiableVoidGraphicsV1";
+  let preferSculpted=true,gpu=null,gpuFailed=false;
+  try{preferSculpted=localStorage.getItem(GRAPHICS_KEY)!=="classic"}catch{}
+  function graphicsStatus(){
+    if(!graphics)return;
+    const status=gpu?.status();
+    graphics.textContent=preferSculpted&&status==="ready"?"Graphics: Sculpted":preferSculpted&&status==="loading"?"Graphics: Loading":preferSculpted&&(gpuFailed||status==="unavailable")?"Graphics: Classic (fallback)":"Graphics: Classic";
+    graphics.setAttribute("aria-pressed",String(preferSculpted&&status==="ready"));
+  }
+  function initGraphics(){
+    if(!preferSculpted||gpu||gpuFailed)return;
+    try{gpu=globalThis.VoidGPU?.create(canvas,world,graphicsStatus)||null;gpuFailed=!gpu;}catch{gpuFailed=true;gpu=null;}
+    graphicsStatus();
+  }
+  initGraphics();graphicsStatus();
+  let shadowStamp=null;
+  // One cached soft contact-shadow sprite, reused at every object scale.
+  // No per-object gradient or extra GPU draw call is necessary.
+  function makeShadowStamp(){
+    if(typeof document.createElement!=="function")return null;
+    try{
+      const c=document.createElement("canvas");c.width=c.height=64;const g=c.getContext("2d");if(!g)return null;
+      const color=world.ground?.shadow||"47,64,45",fade=g.createRadialGradient(32,32,1,32,32,32);
+      fade.addColorStop(0,"rgba("+color+",0.23)");fade.addColorStop(.55,"rgba("+color+",0.14)");fade.addColorStop(1,"rgba("+color+",0)");
+      g.fillStyle=fade;g.fillRect(0,0,64,64);return c;
+    }catch{return null;}
+  }
+  shadowStamp=makeShadowStamp();
+  graphics?.addEventListener("click",()=>{
+    preferSculpted=!preferSculpted;
+    if(preferSculpted){gpuFailed=false;initGraphics();}
+    else gpu?.hide();
+    try{localStorage.setItem(GRAPHICS_KEY,preferSculpted?"sculpted":"classic")}catch{}
+    graphicsStatus();draw();
+  });
   function rnd(){seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296;}
   function tone(rgb,s){return "rgb("+rgb.map(v=>Math.round(clamp(v*s,0,255))).join(",")+")";}
   function add(type,color,x,z,r,h,bottom=0){
@@ -294,18 +329,32 @@
     for(const o of visible){
       const opacity=o.fall?clamp(1-o.fall*5.5,0,1):1;
       if(opacity<=0)continue;
-      const p=project(o.x,0,o.z);ctx.fillStyle="rgba("+(world.ground?.shadow||"47,64,45")+","+(.14*opacity)+")";
+      const p=project(o.x,0,o.z);
+      if(preferSculpted&&!gpuFailed&&gpu?.status()==="ready"&&shadowStamp){
+        const rx=o.r*scale*1.12,ry=o.r*scale*.76;
+        ctx.globalAlpha=opacity;ctx.drawImage(shadowStamp,p[0]+o.r*scale*.14-rx,p[1]+o.r*scale*.12-ry,rx*2,ry*2);ctx.globalAlpha=1;
+        continue;
+      }
+      ctx.fillStyle="rgba("+(world.ground?.shadow||"47,64,45")+","+(.14*opacity)+")";
       ctx.beginPath();ctx.ellipse(p[0]+o.r*scale*.20,p[1]+o.r*scale*.15,o.r*scale*.91,o.r*scale*.58,0,0,TAU);ctx.fill();
     }
     const [hx,hz]=renderHole();
-    // First show the submerged part through the mouth. Then depth-sort the
-    // portions sticking above the ground along with the rest of the scene.
-    ctx.save();ctx.beginPath();ctx.ellipse(hx,hz,hole.r*scale,hole.r*scale*tilt,0,0,TAU);ctx.clip();
-    const falling=visible.filter(o=>o.fall).sort((a,b)=>a.z*lift+a.y*tilt-b.z*lift-b.y*tilt);
-    for(const o of falling)drawObject(o,"below");
-    ctx.restore();
-    visible.sort((a,b)=>a.z*lift+a.y*tilt-b.z*lift-b.y*tilt);
-    for(const o of visible)drawObject(o,o.fall?"above":"all");
+    let sculpted=false;
+    // The GPU layer shares this exact camera and hole. If unavailable, the
+    // previously approved CPU renderer still paints the same game state.
+    if(preferSculpted&&gpu&&!gpuFailed){
+      try{sculpted=gpu.draw(visible,{W,H,scale,cx,cz,tilt,lift,hole,dpr});}
+      catch{gpuFailed=true;gpu.hide();graphicsStatus();}
+    }
+    if(!sculpted){
+      gpu?.hide();
+      ctx.save();ctx.beginPath();ctx.ellipse(hx,hz,hole.r*scale,hole.r*scale*tilt,0,0,TAU);ctx.clip();
+      const falling=visible.filter(o=>o.fall).sort((a,b)=>a.z*lift+a.y*tilt-b.z*lift-b.y*tilt);
+      for(const o of falling)drawObject(o,"below");
+      ctx.restore();
+      visible.sort((a,b)=>a.z*lift+a.y*tilt-b.z*lift-b.y*tilt);
+      for(const o of visible)drawObject(o,o.fall?"above":"all");
+    }
     for(const p of effects){let t=p.time/.35,rad=hole.r+(.2+t*.7),x=hx+Math.cos(p.angle)*rad*scale,y=hz+Math.sin(p.angle)*rad*scale*tilt;ctx.globalAlpha=(1-t)*.85;ctx.fillStyle=tone(p.color,1.2);ctx.beginPath();ctx.arc(x,y,Math.max(1,scale*.06*(1-t)),0,TAU);ctx.fill();}
     ctx.globalAlpha=1;
     if(destination){

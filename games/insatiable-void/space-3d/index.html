@@ -6,9 +6,13 @@
   <meta name="theme-color" content="#262d54">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <title>The Insatiable Void — Cosmic Playground 3D</title>
-  <link rel="stylesheet" href="../orchard-3d/style.css?v=2">
+  <link rel="stylesheet" href="../orchard-3d/style.css?v=3">
   <script src="space.js?v=1" defer></script>
-  <script src="../orchard-3d/play.js?v=2" defer></script>
+  <script src="../orchard-3d/sculpted/earth.js?v=1" defer></script>
+  <script src="../orchard-3d/sculpted/jupiter.js?v=1" defer></script>
+  <script src="../orchard-3d/sculpted/saturn.js?v=1" defer></script>
+  <script src="../orchard-3d/sculpted-renderer.js?v=1" defer></script>
+  <script src="../orchard-3d/play.js?v=3" defer></script>
 </head>
 <body>
 <main id="void-space" aria-label="Cosmic Playground 3D">
@@ -33,6 +37,7 @@
 </main>
 <dialog id="settings" aria-labelledby="settings-title">
   <h2 id="settings-title">Cosmic Playground 3D</h2>
+  <button id="graphics" type="button" aria-pressed="false">Graphics: Sculpted</button>
   <button id="restart" type="button">Restart this board</button>
   <button id="cancel" type="button" hidden>Keep playing this board</button>
   <button id="confirm" type="button" hidden>Yes, restart</button>

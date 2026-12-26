@@ -26,3 +26,6 @@ button:focus-visible,a:focus-visible,canvas:focus-visible{outline:3px solid #fff
 [hidden]{display:none!important}.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0)}
 
 #void-space{position:relative;width:100%;height:100vh;height:100dvh;overflow:hidden;background:#262d54;color:#fff8df;font-family:system-ui,sans-serif}
+
+/* GPU canvas never captures touch, keyboard focus or HUD interaction. */
+canvas.void-mesh-layer{pointer-events:none!important;outline:none}

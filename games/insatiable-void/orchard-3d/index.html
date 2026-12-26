@@ -6,9 +6,13 @@
   <meta name="theme-color" content="#263b39">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <title>The Insatiable Void — Enchanted Orchard 3D</title>
-  <link rel="stylesheet" href="style.css?v=1">
+  <link rel="stylesheet" href="style.css?v=3">
   <script src="orchard.js?v=2" defer></script>
-  <script src="play.js?v=2" defer></script>
+  <script src="sculpted/apple.js?v=1" defer></script>
+  <script src="sculpted/strawberry.js?v=1" defer></script>
+  <script src="sculpted/pumpkin.js?v=1" defer></script>
+  <script src="sculpted-renderer.js?v=1" defer></script>
+  <script src="play.js?v=3" defer></script>
 </head>
 <body>
 <main id="void-orchard" aria-label="Enchanted Orchard 3D">
@@ -33,6 +37,7 @@
 </main>
 <dialog id="settings" aria-labelledby="settings-title">
   <h2 id="settings-title">Enchanted Orchard 3D</h2>
+  <button id="graphics" type="button" aria-pressed="false">Graphics: Sculpted</button>
   <button id="restart" type="button">Restart this board</button>
   <button id="cancel" type="button" hidden>Keep playing this board</button>
   <button id="confirm" type="button" hidden>Yes, restart</button>

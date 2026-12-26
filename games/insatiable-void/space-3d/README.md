@@ -17,3 +17,5 @@ node --test games/insatiable-void/space-3d/tests/play.test.cjs games/insatiable-
 ```
 
 46 automated tests passed during integration, with the 16 shared-engine/3D tests rerun after the final space proportion refinement. All pass. The actual physics clears all 536 space items including the Sun; tests verify nine distinct planets, real Saturn ring bands, finite model corners within bounds, portrait/landscape projection, pointer/tap behavior and independent progress restore. Projected drawing traces inspected at 390x820 and 1024x768, including the larger planets; these are not screenshots from an actual browser. Real iPad visual review, touch and frame rate remain to be checked by Jade/Rory. The initial board is silent and repeats its layout.
+
+The first sculpted graphics pass upgrades Earth, Jupiter and Saturn using actual geometry and painted textures derived from Jade's approved Blender samples. Other planet and spacecraft models retain their established silhouettes with the shared new lighting renderer. See the shared orchard renderer documentation for the GPU layer, selectable Classic graphics and save-preserving fallback. Real iPad performance is unverified.

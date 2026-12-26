@@ -1,7 +1,7 @@
 /* Shared simulated DOM/canvas harness; never shipped as a debug API. */
 const assert=require("node:assert/strict"),fs=require("node:fs"),path=require("node:path"),vm=require("node:vm");
 const folder=path.join(__dirname,".."),source=fs.readFileSync(path.join(folder,"play.js"),"utf8");
-function harness(width=390,height=820,storage=new Map(),theme="orchard"){
+function harness(width=390,height=820,storage=new Map(),theme="orchard",gpu=null){
   const modelsSource=fs.readFileSync(path.join(folder,"..",theme+"-3d",theme+".js"),"utf8");
   const rect={width,height,left:0,top:0},listeners={},docListeners={},winListeners={},frames=new Map();
   let seq=0,t=100,paintCalls=0,resizeCallback;
@@ -21,7 +21,7 @@ function harness(width=390,height=820,storage=new Map(),theme="orchard"){
   const document={hidden:false,getElementById:id=>id==="void-"+theme?root:element(id),addEventListener:(k,fn)=>docListeners[k]=fn};
   const window={addEventListener:(k,fn)=>winListeners[k]=fn,visualViewport:{addEventListener:noop}};
   const context=vm.createContext({
-    document,window,localStorage:{getItem:k=>storage.get(k)??null,setItem:(k,v)=>storage.set(k,v)},ResizeObserver:class{constructor(f){resizeCallback=f;}observe(){}},
+    document,window,VoidGPU:gpu,localStorage:{getItem:k=>storage.get(k)??null,setItem:(k,v)=>storage.set(k,v)},ResizeObserver:class{constructor(f){resizeCallback=f;}observe(){}},
     matchMedia:()=>({matches:false}),devicePixelRatio:2,requestAnimationFrame:fn=>{frames.set(++seq,fn);return seq;},
     cancelAnimationFrame:id=>frames.delete(id),console
   });
