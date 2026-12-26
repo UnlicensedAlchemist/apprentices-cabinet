@@ -158,6 +158,20 @@ test('all world selector destinations, original approved artwork and save keys s
   }
 });
 
+test('converted worlds are primary 3D choices; classic links preserve original routes',()=>{
+ const dir=path.join(__dirname,'..'),html=fs.readFileSync(path.join(dir,'index.html'),'utf8'),cabinet=fs.readFileSync(path.join(dir,'..','..','index.html'),'utf8');
+ const primary=html.match(/<nav class="world-grid"[\s\S]*?<\/nav>/)[0];
+ const classic=html.match(/<nav class="classic-worlds"[\s\S]*?<\/nav>/)[0];
+ assert.equal((primary.match(/class="world-card"/g)||[]).length,6);
+ for(const world of ['orchard','space']){
+  assert.ok(primary.includes('href="'+world+'-3d/"'));assert.ok(classic.includes('href="?world='+world+'"'));
+  assert.ok(!primary.includes('href="?world='+world+'"'));
+  assert.ok(fs.existsSync(path.join(dir,world+'-3d/index.html')));
+  assert.ok(cabinet.includes("'insatiableVoid3DV1:"+world+"'"));
+ }
+ for(const world of ['underwater','prehistoric','dragon','rainbow'])assert.ok(primary.includes('href="?world='+world+'"'));
+});
+
 test('larger touch area preserves previous zoom while moving portal above the thumb',()=>{
   const css=fs.readFileSync(path.join(__dirname,'..','style.css'),'utf8');
   assert.ok(css.includes('height:min(35%,clamp(145px,26dvh,220px))'));

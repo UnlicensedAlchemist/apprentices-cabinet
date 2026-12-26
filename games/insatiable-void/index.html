@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#526a38">
 <title>The Insatiable Void</title>
-<link rel="stylesheet" href="style.css?v=10">
+<link rel="stylesheet" href="style.css?v=11">
 <script src="game.js?v=8" defer></script>
 <script src="play.js?v=8" defer></script>
 </head>
@@ -16,17 +16,17 @@
     <h1>The Insatiable Void</h1>
     <img class="title-portal" src="assets/portal.webp" alt="">
   </header>
-  <div class="world-3d-links">
-  <a class="orchard-3d-link" href="orchard-3d/" aria-label="Play Enchanted Orchard in 3D"><img src="assets/apple.webp" alt="">Enchanted Orchard · 3D <span aria-hidden="true">➜</span></a>
-  <a class="orchard-3d-link" href="space-3d/" aria-label="Play Cosmic Playground in 3D"><img src="assets/space/ringed-planet.webp" alt="">Cosmic Playground · 3D <span aria-hidden="true">➜</span></a>
-  </div>
   <nav class="world-grid" aria-label="Choose a world">
-      <a class="world-card" href="?world=orchard" aria-label="Enchanted Orchard"><img class="world-land" loading="lazy" src="assets/orchard.webp" alt=""><img class="world-hero" loading="lazy" src="assets/apple-tree.webp" alt=""><img class="world-accent" loading="lazy" src="assets/pumpkin.webp" alt=""><span>Enchanted Orchard</span></a>
-      <a class="world-card" href="?world=space" aria-label="Cosmic Playground"><img class="world-land" loading="lazy" src="assets/space/board.webp" alt=""><img class="world-hero" loading="lazy" src="assets/space/gas-giant.webp" alt=""><img class="world-accent" loading="lazy" src="assets/space/ringed-planet.webp" alt=""><span>Cosmic Playground</span></a>
+      <a class="world-card" href="orchard-3d/" aria-label="Enchanted Orchard"><img class="world-land" loading="lazy" src="assets/orchard.webp" alt=""><img class="world-hero" loading="lazy" src="assets/apple-tree.webp" alt=""><img class="world-accent" loading="lazy" src="assets/pumpkin.webp" alt=""><span>Enchanted Orchard</span></a>
+      <a class="world-card" href="space-3d/" aria-label="Cosmic Playground"><img class="world-land" loading="lazy" src="assets/space/board.webp" alt=""><img class="world-hero" loading="lazy" src="assets/space/gas-giant.webp" alt=""><img class="world-accent" loading="lazy" src="assets/space/ringed-planet.webp" alt=""><span>Cosmic Playground</span></a>
       <a class="world-card" href="?world=underwater" aria-label="Underwater Kingdom"><img class="world-land" loading="lazy" src="assets/underwater/board.webp" alt=""><img class="world-hero" loading="lazy" src="assets/underwater/treasure.webp" alt=""><img class="world-accent" loading="lazy" src="assets/underwater/spiral-shell.webp" alt=""><span>Underwater Kingdom</span></a>
       <a class="world-card" href="?world=prehistoric" aria-label="Prehistoric Valley"><img class="world-land" loading="lazy" src="assets/prehistoric/board.webp" alt=""><img class="world-hero" loading="lazy" src="assets/prehistoric/dinosaur.webp" alt=""><img class="world-accent" loading="lazy" src="assets/prehistoric/dino-egg.webp" alt=""><span>Prehistoric Valley</span></a>
       <a class="world-card" href="?world=dragon" aria-label="Dragon Highlands"><img class="world-land" loading="lazy" src="assets/dragon/board.webp" alt=""><img class="world-hero" loading="lazy" src="assets/dragon/dragon.webp" alt=""><img class="world-accent" loading="lazy" src="assets/dragon/dragon-egg.webp" alt=""><span>Dragon Highlands</span></a>
       <a class="world-card" href="?world=rainbow" aria-label="Rainbow Realm"><img class="world-land" loading="lazy" src="assets/rainbow/board.webp" alt=""><img class="world-hero" loading="lazy" src="assets/rainbow/unicorn.webp" alt=""><img class="world-accent" loading="lazy" src="assets/rainbow/rainbow.webp" alt=""><span>Rainbow Realm</span></a>
+  </nav>
+  <nav class="classic-worlds" aria-label="Original 2D versions">
+    <a href="?world=orchard" aria-label="Play original Enchanted Orchard in 2D"><img src="assets/apple.webp" alt="">Classic Orchard</a>
+    <a href="?world=space" aria-label="Play original Cosmic Playground in 2D"><img src="assets/space/ringed-planet.webp" alt="">Classic Space</a>
   </nav>
 </main>
 <main id="game" class="game" aria-label="The Insatiable Void" hidden>
