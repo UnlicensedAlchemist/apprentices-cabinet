@@ -1,0 +1,17 @@
+* { box-sizing:border-box; }
+html,body { width:100%; height:100%; margin:0; overflow:hidden; overscroll-behavior:none; background:#263b39; touch-action:none; }
+body { -webkit-user-select:none; user-select:none; -webkit-touch-callout:none; }
+button { -webkit-tap-highlight-color:transparent; touch-action:manipulation; }
+#void-lab-gravity { width:100%; height:100vh; height:100dvh; color:#fff8df; font-family:system-ui,sans-serif; }
+    #void-lab-gravity .vl-stage { position:relative; width:100%; height:100%; overflow:hidden; background:#263b39; }
+    #void-lab-gravity canvas { position:absolute; inset:0; display:block; width:100%; height:100%; touch-action:none; overscroll-behavior:contain; user-select:none; -webkit-user-select:none; outline-offset:-3px; }
+    #void-lab-gravity .vl-hud { position:absolute; top:calc(env(safe-area-inset-top,0px) + 12px); left:calc(env(safe-area-inset-left,0px) + 12px); display:flex; gap:10px; align-items:center; pointer-events:none; }
+    #void-lab-gravity .vl-counter { background:#213433e8; border:1px solid #f6e6ad60; border-radius:12px; padding:8px 13px; box-shadow:0 3px 8px #10252330; }
+    #void-lab-gravity .vl-count { font-weight:650; font-variant-numeric:tabular-nums; font-size:17px; }
+    #void-lab-gravity .vl-caption { color:#dfd7b8; display:block; font-size:11px; letter-spacing:.04em; }
+    #void-lab-gravity .vl-reset { position:absolute; right:calc(env(safe-area-inset-right,0px) + 12px); bottom:calc(env(safe-area-inset-bottom,0px) + 12px); font:600 13px system-ui; color:#ffefce; background:#213433e8; border:1px solid #e6d5a55e; min-height:44px; padding:0 13px; border-radius:11px; }
+    #void-lab-gravity .vl-tip { position:absolute; bottom:calc(env(safe-area-inset-bottom,0px) + 14px); left:calc(env(safe-area-inset-left,0px) + 12px); padding:9px 11px; font-size:12px; color:#fff5d6; background:#213433de; border-radius:10px; pointer-events:none; max-width:calc(100% - 126px); }
+    #void-lab-gravity .vl-clear { position:absolute; left:50%; top:45%; transform:translate(-50%,-50%); border-radius:16px; padding:17px 22px; background:#213433f8; text-align:center; border:1px solid #f8eabd80; font:600 18px system-ui; pointer-events:none; white-space:nowrap; }
+    #void-lab-gravity [hidden] { display:none!important; }
+#void-lab-gravity .vl-fps { position:absolute; top:calc(env(safe-area-inset-top,0px) + 12px); right:calc(env(safe-area-inset-right,0px) + 12px); padding:8px 10px; border-radius:10px; background:#213433de; color:#fff5d6; font-size:12px; font-variant-numeric:tabular-nums; pointer-events:none; }
+#void-lab-gravity .vl-reset:focus-visible,#void-lab-gravity canvas:focus-visible { outline:2px solid #fff4bb; outline-offset:-3px; }
