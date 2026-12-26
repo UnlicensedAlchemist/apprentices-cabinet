@@ -5,7 +5,8 @@ body{user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
 button,a{-webkit-tap-highlight-color:transparent}button{font:inherit;cursor:pointer}
 .game{position:relative;width:100%;height:100vh;height:100dvh;display:flex;flex-direction:column;align-items:stretch;background:#352b1c;overflow:hidden}
 .scene{position:absolute;inset:0;background:#9ab56c;isolation:isolate;overflow:hidden}
-#field{display:block;width:100%;height:100%;touch-action:none;cursor:default;outline:none}
+#field{display:block;width:100%;height:100%;touch-action:none;cursor:grab;outline:none}
+#field:active{cursor:grabbing}
 #field:focus-visible{outline:3px solid #fff4c1;outline-offset:-5px}
 .hud{position:absolute;z-index:10;left:calc(env(safe-area-inset-left,0px) + 6px);right:calc(env(safe-area-inset-right,0px) + 6px);top:calc(env(safe-area-inset-top,0px) + 4px);display:flex;align-items:center;justify-content:space-between;gap:8px;pointer-events:none}
 .hud>*{pointer-events:auto}
@@ -40,11 +41,9 @@ dialog .secondary{background:#ead1a2;color:#432c1c}
 @media(orientation:portrait){.hud{gap:5px}.control.art{width:53px;height:53px}.fruit-icons img{width:18px;height:22px}.progress{padding-right:6px}}
 @media(prefers-reduced-motion:reduce){*,*::after{animation:none!important;transition:none!important}}
 
-/* The bottom strip is a transparent input overlay on the full-screen
-   painting. It never consumes layout space or displays a joystick. */
-.steering{position:absolute;z-index:2;left:0;right:0;bottom:0;height:min(35%,clamp(145px,26dvh,220px));background:transparent;border:0;touch-action:none;cursor:grab;outline:none}
-.steering:active{cursor:grabbing}
-.steering:focus-visible{outline:3px solid #ffe3ae;outline-offset:-6px}
+/* Retain this invisible, non-interactive framing reference so the camera
+   keeps the same position and zoom. The whole canvas now handles steering. */
+.steering{position:absolute;z-index:2;left:0;right:0;bottom:0;height:min(35%,clamp(145px,26dvh,220px));background:transparent;border:0;pointer-events:none}
 @media(orientation:landscape) and (max-height:520px){.steering{height:min(35%,clamp(96px,28dvh,132px))}}
 
 /* Each thumbnail is a layered preview from its actual board and collectible
