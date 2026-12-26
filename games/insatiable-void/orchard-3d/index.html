@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#263b39">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <title>The Insatiable Void — Enchanted Orchard 3D</title>
+  <link rel="stylesheet" href="style.css?v=1">
+  <script src="orchard.js?v=1" defer></script>
+  <script src="play.js?v=1" defer></script>
+</head>
+<body>
+<main id="void-orchard" aria-label="Enchanted Orchard 3D">
+  <canvas aria-label="Collect fruit by dragging anywhere on the playground, using the arrow keys or turning on tap-to-collect mode." tabindex="0"></canvas>
+  <header class="hud">
+    <a class="art" href="../index.html" aria-label="Choose another world"><img src="../../bubble-brew/assets/home.webp" alt="" draggable="false"></a>
+    <div class="meters">
+      <div class="counter"><span data-count>0 / 536</span><small>Collected</small></div>
+      <div class="counter"><span data-level>1</span><small>Size</small></div>
+    </div>
+    <button class="art" type="button" id="gear" aria-label="Settings"><img src="../../bubble-brew/assets/gear.webp" alt="" draggable="false"></button>
+  </header>
+  <div class="tip">Drag anywhere to steer</div>
+  <button class="tap-mode" type="button" aria-label="Tap-to-collect mode" aria-pressed="false" title="Tap-to-collect mode">☝︎</button>
+  <div class="clear" hidden>
+    <div class="celebration" aria-hidden="true">✦ <img src="../assets/portal.webp" alt=""> ✦</div>
+    <span>Orchard cleared!</span>
+    <button class="next" type="button" aria-label="Next board">➜</button>
+  </div>
+  <div class="notice" role="status" hidden></div>
+  <span class="sr-only" data-fps></span>
+</main>
+<dialog id="settings" aria-labelledby="settings-title">
+  <h2 id="settings-title">Enchanted Orchard 3D</h2>
+  <button id="restart" type="button">Restart this board</button>
+  <button id="cancel" type="button" hidden>Keep playing this board</button>
+  <button id="confirm" type="button" hidden>Yes, restart</button>
+  <button id="close" type="button" class="secondary">Return to play</button>
+</dialog>
+</body>
+</html>
