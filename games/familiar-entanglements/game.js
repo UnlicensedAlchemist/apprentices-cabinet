@@ -9,10 +9,11 @@ function ray(s,n){let p=add(s.path.at(-1),DIR[s.dir]),out=[];while(inside(p,n)){
 function blockers(s,snakes,n){const occupied=new Set(snakes.filter(t=>t.id!==s.id).flatMap(t=>t.path.map(key)));return ray(s,n).filter(p=>occupied.has(key(p)))}
 function canExit(s,snakes,n){return blockers(s,snakes,n).length===0}
 function solve(snakes,n){const remaining=snakes.slice(),order=[];while(remaining.length){const i=remaining.findIndex(s=>canExit(s,remaining,n));if(i<0)return null;order.push(remaining.splice(i,1)[0].id)}return order}
-function generate(level){
+function generate(level,version=2){
  level=Math.max(1,Math.min(1000000,Math.floor(Number(level)||1)));
- const n=level<=2?6:level<=6?7:level<=13?8:level<=24?9:10;
- const target=level===1?5:level===2?6:Math.min(18,Math.floor(n*n*.19)+Math.floor(Math.min(level,36)/8));
+ const legacy=version===1;
+ const n=legacy?(level<=2?6:level<=6?7:level<=13?8:level<=24?9:10):(level<=4?8:level<=10?9:10);
+ const target=legacy?(level===1?5:level===2?6:Math.min(18,Math.floor(n*n*.19)+Math.floor(Math.min(level,36)/8))):(level<=4?12:level<=10?15:18);
  const random=rng(Math.imul(level,0x9e3779b1)^0x712fc6d);
  let best=null,bestScore=-Infinity;
  for(let attempt=0;attempt<12;attempt++){
