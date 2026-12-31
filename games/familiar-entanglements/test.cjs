@@ -16,6 +16,7 @@ for(let level=1;level<=200;level++){
  assert.deepEqual(P.generate(level),b,'level seed must be reproducible');
  total+=b.snakes.length;
 }
+for(let level=1;level<=4;level++)assert(P.generate(level).snakes.length>=10,'dense opening');
 const b=P.generate(1),blocked=b.snakes.find(s=>!P.canExit(s,b.snakes,b.n));
 assert(blocked);assert.deepEqual(P.validHistory(b,[blocked.id]),[]);
 const first=P.solve(b.snakes,b.n)[0];assert.deepEqual(P.validHistory(b,[first,first]),[first]);

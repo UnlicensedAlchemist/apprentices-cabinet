@@ -1,62 +1,53 @@
 'use strict';
 const P=SnakePuzzle,$=id=>document.getElementById(id),canvas=$('canvas'),ctx=canvas.getContext('2d'),storage='familiarEntanglementsV1',motion=matchMedia('(prefers-reduced-motion: reduce)');
+// Painted atlas: original approved watercolor swatches and head silhouettes.
 const colors=[
- ['Emerald','#245f4f','#88b59a','#b9d2a0','#254a36'],['Amethyst','#6b4387','#bb9aca','#e7c8e7','#483053'],['Ruby','#963f50','#dc8a89','#f4c29e','#612c36'],['Sapphire','#356a91','#93bdcb','#d0e6d7','#25445f'],['Amber','#9a601f','#e1ad5d','#ffe1a6','#664118'],['Jade','#547b35','#aabd65','#e4df9b','#344d25'],['Rose','#ad5e83','#e7aabb','#f8d8c4','#6f3a55'],['Turquoise','#227f80','#76c4bc','#b4e5d0','#225359']
+ ['Lavender corn snake','#75617d','#b8a0c4',.19],['Corn snake','#a35b36','#d3a16b',.20],['California kingsnake','#403c31','#cbbf8f',.19],['Garter snake','#596640','#c4b987',.17],['Ball python','#735b3c','#bd9a64',.24],['Scarlet kingsnake','#97553f','#d8be88',.18],['Emerald tree boa','#4f7250','#8eab77',.21],['Sandy corn snake','#9b8557','#cfb588',.18]
 ];
+let atlasReady=false,atlas;
 const dirs=['right','down','left','up'];
-let state={version:1,level:1,removed:[]};
-try{const raw=JSON.parse(localStorage.getItem(storage)||'null');if(raw?.version===1&&Number.isInteger(raw.level)&&raw.level>=1&&raw.level<=1000000)state={version:1,level:raw.level,removed:raw.removed}}catch{}
+let state={version:2,level:1,generator:2,removed:[]};
+try{const raw=JSON.parse(localStorage.getItem(storage)||'null');if((raw?.version===1||raw?.version===2)&&Number.isInteger(raw.level)&&raw.level>=1&&raw.level<=1000000)state={version:2,level:raw.level,generator:raw.version===1?1:raw.generator===1?1:2,removed:raw.removed}}catch{}
 let board,remaining=[],geometry=new Map(),anim=null,blocked=null,hinted=null,raf=0,side=0;
 function save(){try{localStorage.setItem(storage,JSON.stringify(state))}catch{}}
 function say(text){$('status').textContent=text}
 function configure(){
- board=P.generate(state.level);state.removed=P.validHistory(board,state.removed);remaining=board.snakes.filter(s=>!state.removed.includes(s.id));
+ board=P.generate(state.level,state.generator);state.removed=P.validHistory(board,state.removed);remaining=board.snakes.filter(s=>!state.removed.includes(s.id));
  geometry=new Map(board.snakes.map(s=>[s.id,route(s)]));anim=blocked=hinted=null;save();sync();requestDraw()
 }
 const lerp=(a,b,t)=>[a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t],dist=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1]);
 function route(s){
- const nodes=s.path.map(([x,y])=>[x+.5,y+.5]),pts=[nodes[0]];
- for(let i=1;i<nodes.length-1;i++){const a=nodes[i-1],b=nodes[i],c=nodes[i+1];const v=lerp(b,a,.22),w=lerp(b,c,.22);pts.push(v);for(let j=1;j<=8;j++){const t=j/8;pts.push(lerp(lerp(v,b,t),lerp(b,w,t),t))}}
+ const nodes=s.path.map(([x,y],i)=>{const p=[x+.5,y+.5];if(i>0&&i<s.path.length-2){const a=s.path[i-1],b=s.path[i+1],dx=b[0]-a[0],dy=b[1]-a[1];if(dx===0||dy===0){const wobble=.13*Math.sin(i*2.1+s.id);p[0]-=dy/2*wobble;p[1]+=dx/2*wobble}}return p}),pts=[nodes[0]];
+ for(let i=1;i<nodes.length-1;i++){const a=nodes[i-1],b=nodes[i],c=nodes[i+1];const v=lerp(b,a,.40),w=lerp(b,c,.40);pts.push(v);for(let j=1;j<=8;j++){const t=j/8;pts.push(lerp(lerp(v,b,t),lerp(b,w,t),t))}}
  pts.push(nodes.at(-1));
  const cumulative=[0];for(let i=1;i<pts.length;i++)cumulative.push(cumulative.at(-1)+dist(pts[i],pts[i-1]));return {pts,cumulative,length:cumulative.at(-1),dir:P.DIR[s.dir]}
 }
 function sample(g,t){if(t>=g.length){const h=g.pts.at(-1),d=g.dir;return [h[0]+(t-g.length)*d[0],h[1]+(t-g.length)*d[1]]}if(t<=0)return g.pts[0];let j=1;while(g.cumulative[j]<t)j++;return lerp(g.pts[j-1],g.pts[j],(t-g.cumulative[j-1])/(g.cumulative[j]-g.cumulative[j-1]))}
 function tangent(g,t){const a=sample(g,Math.max(0,t-.025)),b=sample(g,t+.025);return Math.atan2(b[1]-a[1],b[0]-a[0])}
 function shape(points){ctx.beginPath();ctx.moveTo(...points[0]);for(const p of points.slice(1))ctx.lineTo(...p);ctx.closePath()}
-function widthAt(t){return .34*Math.min(1,.26+t*2.3)}
-function bodyShape(g,shift){const left=[],right=[];for(let j=0;j<=Math.ceil(g.length/.055);j++){const t=g.length*j/Math.ceil(g.length/.055),p=sample(g,t+shift),a=tangent(g,t+shift),w=widthAt(t);left.push([p[0]-Math.sin(a)*w,p[1]+Math.cos(a)*w]);right.push([p[0]+Math.sin(a)*w,p[1]-Math.cos(a)*w])}return left.concat(right.reverse())}
-function ellipse(x,y,rx,ry,fill,stroke=null,lw=.02){ctx.beginPath();ctx.ellipse(x,y,rx,ry,0,0,Math.PI*2);ctx.fillStyle=fill;ctx.fill();if(stroke){ctx.strokeStyle=stroke;ctx.lineWidth=lw;ctx.stroke()}}
-function strokeLine(points,color,lw){ctx.beginPath();ctx.moveTo(...points[0]);for(const p of points.slice(1))ctx.lineTo(...p);ctx.strokeStyle=color;ctx.lineWidth=lw;ctx.lineCap='round';ctx.lineJoin='round';ctx.stroke()}
+function widthAt(t,r,length){return r*(.035+.965*Math.min(1,t/1.15)**.65)*(.78+.22*Math.min(1,Math.max(0,length-t)/.43))}
+function bodyShape(g,shift,r){const left=[],right=[],steps=Math.max(1,Math.ceil(g.length/.045));for(let j=0;j<=steps;j++){const t=g.length*j/steps,p=sample(g,t+shift),a=tangent(g,t+shift),w=widthAt(t,r,g.length);left.push([p[0]-Math.sin(a)*w,p[1]+Math.cos(a)*w]);right.push([p[0]+Math.sin(a)*w,p[1]-Math.cos(a)*w])}return left.concat(right.reverse())}
 function drawSnake(s,shift=0,wiggle=0,highlight=false){
- const g=geometry.get(s.id),[name,dark,mid,light,outline]=colors[s.color],pts=bodyShape(g,shift);
- ctx.save();ctx.lineJoin='round';
- if(highlight){ctx.shadowColor='#c8912b';ctx.shadowBlur=12;shape(pts);ctx.strokeStyle='#d5a52e';ctx.lineWidth=.14;ctx.stroke();ctx.shadowBlur=0}
- shape(pts);ctx.fillStyle=dark;ctx.fill();ctx.strokeStyle=outline;ctx.lineWidth=.048;ctx.stroke();
- ctx.save();shape(pts);ctx.clip();
- // Layered bands and tessellated inked scales are drawn along each moving spine, not baked puzzle tiles.
- const start=shift;
- for(let t=0;t<g.length;t+=.18){
-   const u=t+start,p=sample(g,u),a=tangent(g,u),w=widthAt(t);
+ const g=geometry.get(s.id),[name,dark,light,r]=colors[s.color],pts=bodyShape(g,shift,r),row=s.color*48;
+ ctx.save();ctx.lineJoin='round';shape(pts);
+ ctx.shadowColor=highlight?'#d8a027':'#49332166';ctx.shadowBlur=highlight?13:3;ctx.strokeStyle=highlight?'#d9a62d':dark;ctx.lineWidth=highlight?.12:.025;ctx.stroke();ctx.shadowBlur=0;
+ ctx.fillStyle=dark;ctx.fill();ctx.save();shape(pts);ctx.clip();
+ // Paint strip follows the rounded spine, tapering to a fine tail.
+ for(let t=0;t<=g.length+.035;t+=.052){
+   const u=t+shift,p=sample(g,u),a=tangent(g,u),w=widthAt(t,r,g.length);
    ctx.save();ctx.translate(...p);ctx.rotate(a);
-   const grad=ctx.createRadialGradient(0,-w*.12,0,0,-w*.12,Math.max(.22,w));grad.addColorStop(0,mid+'cc');grad.addColorStop(1,dark+'00');
-   ctx.fillStyle=grad;ctx.beginPath();ctx.ellipse(0,0,.24,w,0,0,Math.PI*2);ctx.fill();
-   for(let r=-1;r<=1;r++){const sy=r*w*.56,rx=.13,ry=w*.39;ctx.beginPath();ctx.moveTo(-rx,sy);ctx.quadraticCurveTo(0,sy-ry,rx,sy);ctx.quadraticCurveTo(0,sy+ry,-rx,sy);ctx.fillStyle=(Math.floor(t/.18)+r+s.id)%5===0?light+'89':mid+'64';ctx.fill();ctx.strokeStyle=outline+'b0';ctx.lineWidth=.014;ctx.stroke();strokeLine([[-.065,sy-ry*.38],[.015,sy-ry*.5]],light+'55',.012)}
-   if(s.pattern===0&&Math.floor(t/.18)%4===0){shape([[0,-w*.6],[.15,0],[0,w*.6],[-.15,0]]);ctx.fillStyle=light+'b0';ctx.fill();ctx.strokeStyle=outline;ctx.lineWidth=.015;ctx.stroke()}
-   if(s.pattern===1&&Math.floor(t/.18)%5===0){strokeLine([[0,-w],[.08,0],[0,w]],light+'be',.045)}
-   if(s.pattern===2&&Math.floor(t/.18)%3===0){ellipse(0,0,.064,.08,light+'bb',outline,.012)}
-   ctx.restore();
+   if(atlasReady){const sx=Math.min(155,Math.floor(t*63)%160);ctx.drawImage(atlas,sx,row,5,24,-.065,-w-.025,.13,2*w+.05)}
+   else {ctx.fillStyle=light;ctx.globalAlpha=.65;ctx.fillRect(-.065,-w*.75,.13,w*1.5)}
+   ctx.restore()
  }
  ctx.restore();
- // Wide rounded head with forward-pointing nose, two golden eyes and narrow neck.
- const u=g.length+shift,h=sample(g,u),a=tangent(g,u)+wiggle;
+ shape(pts);ctx.strokeStyle=dark+'b0';ctx.lineWidth=.018;ctx.stroke();
+ const u=g.length+shift,h=sample(g,u),a=tangent(g,u)+wiggle,headHeight=r*2.45;
  ctx.translate(...h);ctx.rotate(a);
- if(highlight){ctx.shadowBlur=9;ctx.shadowColor='#e8ad25'}
- ctx.beginPath();ctx.moveTo(-.35,-.25);ctx.quadraticCurveTo(-.16,-.42,.15,-.34);ctx.quadraticCurveTo(.43,-.25,.43,0);ctx.quadraticCurveTo(.43,.25,.15,.34);ctx.quadraticCurveTo(-.16,.42,-.35,.25);ctx.closePath();
- const grad=ctx.createLinearGradient(0,-.37,0,.37);grad.addColorStop(0,dark);grad.addColorStop(.5,mid);grad.addColorStop(1,dark);ctx.fillStyle=grad;ctx.fill();ctx.strokeStyle=outline;ctx.lineWidth=.048;ctx.stroke();ctx.shadowBlur=0;
- for(const y of [-.207,.207]){ellipse(.13,y,.13,.109,'#f4d491',outline,.023);ellipse(.18,y,.062,.078,'#2c2523');ellipse(.194,y-.025,.023,.023,'#fff9df')}
- shape([[-.19,0],[-.07,-.105],[.06,0],[-.07,.105]]);ctx.fillStyle=light;ctx.fill();ctx.strokeStyle=outline;ctx.lineWidth=.014;ctx.stroke();
- for(const y of [-.075,.075])ellipse(.34,y,.022,.017,outline);
- ctx.restore();
+ if(highlight){ctx.shadowBlur=12;ctx.shadowColor='#e8ad25'}
+ if(atlasReady){ctx.drawImage(atlas,170,row,76,38,-.33,-headHeight/2,.68,headHeight)}
+ else {ctx.beginPath();ctx.ellipse(0,0,.29,headHeight/2,0,0,Math.PI*2);ctx.fillStyle=light;ctx.fill();ctx.strokeStyle=dark;ctx.stroke();ctx.fillStyle='#2c2523';ctx.beginPath();ctx.ellipse(.13,-headHeight*.24,.035,.035,0,0,Math.PI*2);ctx.fill()}
+ ctx.restore()
 }
 function render(now){
  raf=0;if(!side)return;ctx.setTransform(side/board.n,0,0,side/board.n,0,0);ctx.clearRect(0,0,board.n,board.n);
@@ -72,7 +63,7 @@ function resize(){const r=canvas.getBoundingClientRect();side=Math.max(1,Math.ro
 function sync(){
  $('level').textContent=state.level;$('level').setAttribute('aria-label','Puzzle '+state.level);$('undo').disabled=!!anim||!state.removed.length;$('hint').disabled=!!anim||!remaining.length;$('win').hidden=remaining.length!==0;
  const root=$('headControls');root.replaceChildren();
- for(const s of remaining){const [x,y]=s.path.at(-1),b=document.createElement('button');b.className='head-target';b.type='button';b.setAttribute('aria-label',colors[s.color][0]+' snake, facing '+dirs[s.dir]+', row '+(y+1)+', column '+(x+1));b.style.left=(x+.5)/board.n*100+'%';b.style.top=(y+.5)/board.n*100+'%';b.style.width=b.style.height=100/board.n*.85+'%';b.disabled=!!anim;b.onclick=()=>trySnake(s);root.append(b)}
+ for(const s of remaining){const [x,y]=s.path.at(-1),b=document.createElement('button');b.className='head-target';b.type='button';b.setAttribute('aria-label',colors[s.color][0]+', facing '+dirs[s.dir]+', row '+(y+1)+', column '+(x+1));b.style.left=(x+.5)/board.n*100+'%';b.style.top=(y+.5)/board.n*100+'%';b.style.width=b.style.height=100/board.n*.85+'%';b.disabled=!!anim;b.onclick=()=>trySnake(s);root.append(b)}
 }
 function trySnake(s){
  if(anim||!remaining.includes(s)||$('settings').open)return;hinted=null;
@@ -84,9 +75,10 @@ function trySnake(s){
 function distanceSegment(q,a,b){const x=b[0]-a[0],y=b[1]-a[1],l=x*x+y*y,t=l?Math.max(0,Math.min(1,((q[0]-a[0])*x+(q[1]-a[1])*y)/l)):0;return dist(q,[a[0]+t*x,a[1]+t*y])}
 canvas.addEventListener('pointerup',e=>{if(anim)return;const r=canvas.getBoundingClientRect(),q=[(e.clientX-r.left)/r.width*board.n,(e.clientY-r.top)/r.height*board.n];let best=null,near=.64;for(const s of remaining){const g=geometry.get(s.id);for(let j=1;j<g.pts.length;j++){const d=distanceSegment(q,g.pts[j-1],g.pts[j]);if(d<near){near=d;best=s}}}if(best)trySnake(best)});
 $('undo').onclick=()=>{if(anim||!state.removed.length)return;state.removed.pop();configure();say('One snake returned')};
-$('hint').onclick=()=>{if(anim)return;const s=remaining.find(s=>P.canExit(s,remaining,board.n));if(s){hinted=s.id;requestDraw();say(colors[s.color][0]+' snake can leave')}};
-$('next').onclick=()=>{if(remaining.length)return;state.level=Math.min(1000000,state.level+1);state.removed=[];configure();say('Next puzzle')};
+$('hint').onclick=()=>{if(anim)return;const s=remaining.find(s=>P.canExit(s,remaining,board.n));if(s){hinted=s.id;requestDraw();say(colors[s.color][0]+' can leave')}};
+$('next').onclick=()=>{if(remaining.length)return;state.level=Math.min(1000000,state.level+1);state.generator=2;state.removed=[];configure();say('Next puzzle')};
 $('gear').onclick=()=>$('settings').showModal();$('close').onclick=()=>$('settings').close();
 $('restart').onclick=()=>{state.removed=[];configure();$('settings').close()};
-$('reset').onclick=()=>{if(confirm('Start again from puzzle one?')){state={version:1,level:1,removed:[]};configure();$('settings').close()}};
+$('reset').onclick=()=>{if(confirm('Start again from puzzle one?')){state={version:2,level:1,generator:2,removed:[]};configure();$('settings').close()}};
+atlas=new Image();atlas.onload=()=>{atlasReady=true;requestDraw()};atlas.src="assets/species-atlas.webp";
 configure();new ResizeObserver(resize).observe(canvas);resize();
