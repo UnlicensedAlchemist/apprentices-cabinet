@@ -2,8 +2,38 @@
 const P=SnakePuzzle,$=id=>document.getElementById(id),canvas=$('canvas'),ctx=canvas.getContext('2d'),storage='familiarEntanglementsV1',motion=matchMedia('(prefers-reduced-motion: reduce)');
 // Painted atlas: original approved watercolor swatches and head silhouettes.
 const colors=[
- ['Lavender corn snake','#75617d','#b8a0c4',.19],['Corn snake','#a35b36','#d3a16b',.20],['California kingsnake','#403c31','#cbbf8f',.19],['Garter snake','#596640','#c4b987',.17],['Ball python','#735b3c','#bd9a64',.24],['Scarlet kingsnake','#97553f','#d8be88',.18],['Emerald tree boa','#4f7250','#8eab77',.21],['Sandy corn snake','#9b8557','#cfb588',.18]
+ ['Lavender corn snake','#63506e','#bda1bd',.19],['Copper corn snake','#874528','#d6a578',.20],['Midnight kingsnake','#29374b','#eee3c8',.19],['Teal garter snake','#245851','#d6b66d',.17],['Plum ball python','#51334f','#d0aa60',.24],['Burgundy kingsnake','#783748','#e9d6b5',.18],['Emerald tree boa','#315d46','#c6d3b3',.21],['Ochre corn snake','#69452f','#d2b17b',.18]
 ];
+// The painted source stays unchanged. Map its individual scale shading to
+// Cabinet colors once, at load time; keep the silhouettes and pattern positions.
+const palettes=[
+ [[0,'#18131e'],[70,'#4e3c60'],[112,'#84648b'],[162,'#bd9dbd'],[220,'#e8d8d9'],[255,'#fffaed']],
+ [[0,'#241714'],[66,'#753720'],[110,'#ae633b'],[162,'#d89853'],[220,'#f2d0a2'],[255,'#fff6df']],
+ [[0,'#101622'],[54,'#24324a'],[100,'#41536b'],[145,'#85889a'],[190,'#ddcdae'],[235,'#f4ead4'],[255,'#fffaf0']],
+ [[0,'#122723'],[58,'#244c48'],[95,'#34756e'],[138,'#5c8a75'],[175,'#c5a34c'],[220,'#f0d692'],[255,'#fff9d9']],
+ [[0,'#241823'],[60,'#52304d'],[96,'#794768'],[128,'#a37873'],[162,'#c39b52'],[218,'#eacb86'],[255,'#fff5d7']],
+ [[0,'#211b25'],[56,'#47323c'],[100,'#8d384b'],[145,'#aa6270'],[185,'#dfbc96'],[225,'#f0dfbe'],[255,'#fff8e7']],
+ [[0,'#14271e'],[72,'#285840'],[115,'#458563'],[155,'#7ca181'],[200,'#bccbad'],[245,'#e9ecd7'],[255,'#faf8e5']],
+ [[0,'#241910'],[70,'#69432e'],[115,'#9a6b43'],[165,'#c5a069'],[220,'#e8d3a6'],[255,'#fff5df']]
+].map(stops=>stops.map(([l,hex])=>[l,[1,3,5].map(i=>parseInt(hex.slice(i,i+2),16))]));
+function cabinetAtlas(source){
+ const sheet=document.createElement('canvas');sheet.width=source.naturalWidth||source.width;sheet.height=source.naturalHeight||source.height;
+ const brush=sheet.getContext('2d',{willReadFrequently:true});brush.drawImage(source,0,0);
+ const pixels=brush.getImageData(0,0,sheet.width,sheet.height),data=pixels.data;
+ for(let y=0;y<sheet.height;y++){
+  const species=Math.floor(y/48),stops=palettes[species];if(!stops)continue;
+  for(let x=0;x<sheet.width;x++){
+   const i=(y*sheet.width+x)*4;if(!data[i+3])continue;
+   const r=data[i],g=data[i+1],b=data[i+2],l=.2126*r+.7152*g+.0722*b;
+   let j=1;while(j<stops.length-1&&l>stops[j][0])j++;
+   const [a,lo]=stops[j-1],[z,hi]=stops[j],t=(l-a)/(z-a);
+   // Retain a little pigment variation and keep near-black ink details.
+   const mix=species===1?.72:.94;
+   for(let k=0;k<3;k++)data[i+k]=Math.round(data[i+k]*(1-mix)+(lo[k]+(hi[k]-lo[k])*t)*mix);
+  }
+ }
+ brush.putImageData(pixels,0,0);return sheet;
+}
 let atlasReady=false,atlas;
 const dirs=['right','down','left','up'];
 let state={version:2,level:1,generator:2,removed:[]};
@@ -80,5 +110,5 @@ $('next').onclick=()=>{if(remaining.length)return;state.level=Math.min(1000000,s
 $('gear').onclick=()=>$('settings').showModal();$('close').onclick=()=>$('settings').close();
 $('restart').onclick=()=>{state.removed=[];configure();$('settings').close()};
 $('reset').onclick=()=>{if(confirm('Start again from puzzle one?')){state={version:2,level:1,generator:2,removed:[]};configure();$('settings').close()}};
-atlas=new Image();atlas.onload=()=>{atlasReady=true;requestDraw()};atlas.src="assets/species-atlas.webp";
+atlas=new Image();atlas.onload=()=>{try{atlas=cabinetAtlas(atlas)}catch{/* Original painted source remains usable if recoloring is unavailable. */}atlasReady=true;requestDraw()};atlas.src="assets/species-atlas.webp";
 configure();new ResizeObserver(resize).observe(canvas);resize();
