@@ -70,11 +70,11 @@ function drawJoinedHead(s,g,shift,r,dark,light,wiggle,highlight){
 const dirs=['right','down','left','up'];
 let state={version:3,level:1,generator:3,removed:[]};
 try{const raw=JSON.parse(localStorage.getItem(storage)||'null');if([1,2,3].includes(raw?.version)&&Number.isInteger(raw.level)&&raw.level>=1&&raw.level<=1000000){const removed=Array.isArray(raw.removed)?raw.removed:[],generator=raw.version===1?1:raw.generator===1?1:raw.generator===3?3:2;state={version:3,level:raw.level,generator:removed.length?generator:3,removed}}}catch{}
-let board,remaining=[],geometry=new Map(),anim=null,blocked=null,hinted=null,raf=0,side=0;
+let board,remaining=[],geometry=new Map(),anim=null,blocked=null,hinted=null,raf=0,side=0,stationaryCanvas=null,stationaryKey="",boardEpoch=0;
 function save(){try{localStorage.setItem(storage,JSON.stringify(state))}catch{}}
 function say(text){$('status').textContent=text}
 function configure(){
- board=P.generate(state.level,state.generator);state.removed=P.validHistory(board,state.removed);remaining=board.snakes.filter(s=>!state.removed.includes(s.id));
+ boardEpoch++;board=P.generate(state.level,state.generator);state.removed=P.validHistory(board,state.removed);remaining=board.snakes.filter(s=>!state.removed.includes(s.id));
  geometry=new Map(board.snakes.map(s=>[s.id,route(s)]));anim=blocked=hinted=null;save();sync();requestDraw()
 }
 const lerp=(a,b,t)=>[a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t],dist=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1]);
@@ -129,16 +129,27 @@ function drawSnake(s,shift=0,wiggle=0,highlight=false){
  ctx.restore()
 }
 function render(now){
- raf=0;if(!side)return;ctx.setTransform(side/board.n,0,0,side/board.n,0,0);ctx.clearRect(0,0,board.n,board.n);
- // Faint lattice cues aid direction without competing with the illustration.
- ctx.strokeStyle='#89694025';ctx.lineWidth=.015;for(let i=1;i<board.n;i++){ctx.beginPath();ctx.moveTo(i,0);ctx.lineTo(i,board.n);ctx.moveTo(0,i);ctx.lineTo(board.n,i);ctx.stroke()}
- const moving=anim;
- for(const s of remaining){if(moving?.id===s.id)continue;let wig=0;if(blocked?.id===s.id)wig=Math.sin((now-blocked.start)/48)*.12*(1-Math.min(1,(now-blocked.start)/320));drawSnake(s,0,wig,hinted===s.id)}
+ raf=0;if(!side)return;
+ const moving=anim,wiggleSnake=!moving&&blocked?remaining.find(s=>s.id===blocked.id):null,exclude=moving?.id??wiggleSnake?.id;
+ const key=[boardEpoch,side,atlasReady,hinted,exclude,remaining.map(s=>s.id).join(",")].join("|");
+ // Larger puzzles may have dozens of snakes. Paint stationary snakes once
+ // per board/selection/resize change instead of repainting every animation frame.
+ if(stationaryKey!==key||!stationaryCanvas){
+  ctx.setTransform(side/board.n,0,0,side/board.n,0,0);ctx.clearRect(0,0,board.n,board.n);
+  ctx.strokeStyle='#89694025';ctx.lineWidth=.015;for(let i=1;i<board.n;i++){ctx.beginPath();ctx.moveTo(i,0);ctx.lineTo(i,board.n);ctx.moveTo(0,i);ctx.lineTo(board.n,i);ctx.stroke()}
+  for(const s of remaining)if(s.id!==exclude)drawSnake(s,0,0,hinted===s.id);
+  stationaryCanvas??=document.createElement('canvas');if(stationaryCanvas.width!==side||stationaryCanvas.height!==side){stationaryCanvas.width=side;stationaryCanvas.height=side}
+  const sc=stationaryCanvas.getContext('2d');sc.clearRect(0,0,side,side);sc.drawImage(canvas,0,0);stationaryKey=key;
+ }else{
+  ctx.setTransform(1,0,0,1,0,0);ctx.clearRect(0,0,side,side);ctx.drawImage(stationaryCanvas,0,0);
+ }
+ ctx.setTransform(side/board.n,0,0,side/board.n,0,0);
+ if(wiggleSnake){const wig=Math.sin((now-blocked.start)/48)*.12*(1-Math.min(1,(now-blocked.start)/320));drawSnake(wiggleSnake,0,wig,hinted===wiggleSnake.id)}
  if(moving){const p=Math.min(1,(now-moving.start)/moving.duration);drawSnake(moving.snake,moving.distance*(p*p*(3-2*p)),0,false);if(p===1){state.removed.push(moving.id);remaining=remaining.filter(s=>s.id!==moving.id);anim=null;save();sync();say(remaining.length?'Snake freed!':'All snakes are free!');requestDraw()}}
  if(blocked&&now-blocked.start>=320)blocked=null;if(anim||blocked)requestDraw()
 }
 function requestDraw(){if(!raf)raf=requestAnimationFrame(render)}
-function resize(){const r=canvas.getBoundingClientRect();side=Math.max(1,Math.round(r.width*Math.min(devicePixelRatio||1,2)));canvas.width=canvas.height=side;requestDraw()}
+function resize(){const r=canvas.getBoundingClientRect();side=Math.max(1,Math.round(r.width*Math.min(devicePixelRatio||1,2)));canvas.width=canvas.height=side;stationaryKey="";requestDraw()}
 function sync(){
  $('level').textContent=state.level;$('level').setAttribute('aria-label','Puzzle '+state.level);$('undo').disabled=!!anim||!state.removed.length;$('hint').disabled=!!anim||!remaining.length;$('win').hidden=remaining.length!==0;
  const root=$('headControls');root.replaceChildren();

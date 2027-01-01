@@ -12,8 +12,11 @@ function solve(snakes,n){const remaining=snakes.slice(),order=[];while(remaining
 function generate(level,version=3){
  level=Math.max(1,Math.min(1000000,Math.floor(Number(level)||1)));
  const legacy=version===1,skinny=version>=3;
- const n=legacy?(level<=2?6:level<=6?7:level<=13?8:level<=24?9:10):(level<=4?8:level<=10?9:10);
- const target=legacy?(level===1?5:level===2?6:Math.min(18,Math.floor(n*n*.19)+Math.floor(Math.min(level,36)/8))):(level<=4?12:level<=10?15:18);
+ // Larger boards arrive in spaced stages; the ceiling keeps touch cells usable.
+ const tiers=[[4,8,12],[10,9,15],[20,10,18],[35,11,22],[55,12,26],[80,13,31],[110,14,36],[150,15,42],[Infinity,16,48]];
+ const tier=tiers.find(([last])=>level<=last);
+ const n=skinny?tier[1]:legacy?(level<=2?6:level<=6?7:level<=13?8:level<=24?9:10):(level<=4?8:level<=10?9:10);
+ const target=skinny?tier[2]:legacy?(level===1?5:level===2?6:Math.min(18,Math.floor(n*n*.19)+Math.floor(Math.min(level,36)/8))):(level<=4?12:level<=10?15:18);
  const random=rng(Math.imul(level,0x9e3779b1)^0x712fc6d);
  let best=null,bestScore=-Infinity;
  for(let attempt=0;attempt<12;attempt++){
@@ -26,9 +29,9 @@ function generate(level,version=3){
     if(used.has(key(h))||!inside(neck,n)||used.has(key(neck)))continue;
     let s={id:i,dir,path:[neck,h]};
     let clear=ray(s,n);if(clear.some(p=>used.has(key(p))))continue;
-    let forbidden=new Set([...used,...clear.map(key),key(h),key(neck)]),p=neck;
-    const desired=(skinny?3:2)+Math.floor(random()*(skinny?3:level===1?4:6));
-    while(s.path.length<desired){const opts=DIR.map(v=>add(p,v)).filter(q=>inside(q,n)&&!forbidden.has(key(q)));if(!opts.length)break;const q=opts[Math.floor(random()*opts.length)];s.path.unshift(q);forbidden.add(key(q));p=q}
+    let forbidden=new Set([...clear.map(key),key(h),key(neck)]),p=neck;
+    const desired=(skinny?3:2)+Math.floor(random()*(skinny?(n>=12&&i>=target*.62?2:3):level===1?4:6));
+    while(s.path.length<desired){const opts=DIR.map(v=>add(p,v)).filter(q=>inside(q,n)&&!used.has(key(q))&&!forbidden.has(key(q)));if(!opts.length)break;const q=opts[Math.floor(random()*opts.length)];s.path.unshift(q);forbidden.add(key(q));p=q}
     if(skinny&&s.path.length<3)continue;
     const dependency=s.path.filter(q=>oldRays.has(key(q))).length;
     const value=(skinny?.25:1.1)*s.path.length+dependency*2.1+random()*2;
