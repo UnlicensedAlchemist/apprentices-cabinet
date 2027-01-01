@@ -9,9 +9,9 @@ function ray(s,n){let p=add(s.path.at(-1),DIR[s.dir]),out=[];while(inside(p,n)){
 function blockers(s,snakes,n){const occupied=new Set(snakes.filter(t=>t.id!==s.id).flatMap(t=>t.path.map(key)));return ray(s,n).filter(p=>occupied.has(key(p)))}
 function canExit(s,snakes,n){return blockers(s,snakes,n).length===0}
 function solve(snakes,n){const remaining=snakes.slice(),order=[];while(remaining.length){const i=remaining.findIndex(s=>canExit(s,remaining,n));if(i<0)return null;order.push(remaining.splice(i,1)[0].id)}return order}
-function generate(level,version=2){
+function generate(level,version=3){
  level=Math.max(1,Math.min(1000000,Math.floor(Number(level)||1)));
- const legacy=version===1;
+ const legacy=version===1,skinny=version>=3;
  const n=legacy?(level<=2?6:level<=6?7:level<=13?8:level<=24?9:10):(level<=4?8:level<=10?9:10);
  const target=legacy?(level===1?5:level===2?6:Math.min(18,Math.floor(n*n*.19)+Math.floor(Math.min(level,36)/8))):(level<=4?12:level<=10?15:18);
  const random=rng(Math.imul(level,0x9e3779b1)^0x712fc6d);
@@ -27,10 +27,11 @@ function generate(level,version=2){
     let s={id:i,dir,path:[neck,h]};
     let clear=ray(s,n);if(clear.some(p=>used.has(key(p))))continue;
     let forbidden=new Set([...used,...clear.map(key),key(h),key(neck)]),p=neck;
-    const desired=2+Math.floor(random()*(level===1?4:6));
+    const desired=(skinny?3:2)+Math.floor(random()*(skinny?3:level===1?4:6));
     while(s.path.length<desired){const opts=DIR.map(v=>add(p,v)).filter(q=>inside(q,n)&&!forbidden.has(key(q)));if(!opts.length)break;const q=opts[Math.floor(random()*opts.length)];s.path.unshift(q);forbidden.add(key(q));p=q}
+    if(skinny&&s.path.length<3)continue;
     const dependency=s.path.filter(q=>oldRays.has(key(q))).length;
-    const value=s.path.length*1.1+dependency*2.1+random()*2;
+    const value=(skinny?.25:1.1)*s.path.length+dependency*2.1+random()*2;
     if(value>score){score=value;chosen=s}
    }
    if(!chosen)break;
