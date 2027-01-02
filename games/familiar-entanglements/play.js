@@ -101,6 +101,20 @@ function route(s){
  }
  const cumulative=[0];for(let i=1;i<pts.length;i++)cumulative.push(cumulative.at(-1)+dist(pts[i],pts[i-1]));return {pts,cumulative,length:cumulative.at(-1),dir:d}
 }
+// Feedback is visual only: deform a temporary copy of the spine. The
+// puzzle path, hit target, original body proportions and save stay unchanged.
+const BLOCKED_DURATION=600;
+function blockedRoute(g,p){
+ if(p<=0||p>=1)return g;
+ const envelope=Math.sin(Math.PI*p),phase=p*Math.PI*5,pts=g.pts.map((v,i)=>{
+  const t=g.cumulative[i]/g.length,a=g.pts[Math.max(0,i-1)],b=g.pts[Math.min(g.pts.length-1,i+1)],dx=b[0]-a[0],dy=b[1]-a[1],len=Math.hypot(dx,dy)||1;
+  const amount=.115*envelope*(.45+.55*t)*Math.sin(phase-t*Math.PI*2.4);
+  return [v[0]-dy/len*amount,v[1]+dx/len*amount]
+ });
+ const cumulative=[0];for(let i=1;i<pts.length;i++)cumulative.push(cumulative.at(-1)+dist(pts[i],pts[i-1]));
+ const a=pts.at(-2),b=pts.at(-1),len=dist(a,b)||1;
+ return {pts,cumulative,length:cumulative.at(-1),dir:[(b[0]-a[0])/len,(b[1]-a[1])/len]}
+}
 function sample(g,t){if(t>=g.length){const h=g.pts.at(-1),d=g.dir;return [h[0]+(t-g.length)*d[0],h[1]+(t-g.length)*d[1]]}if(t<=0)return g.pts[0];let j=1;while(g.cumulative[j]<t)j++;return lerp(g.pts[j-1],g.pts[j],(t-g.cumulative[j-1])/(g.cumulative[j]-g.cumulative[j-1]))}
 function tangent(g,t){const a=sample(g,Math.max(0,t-.024)),b=sample(g,t+.024);return Math.atan2(b[1]-a[1],b[0]-a[0])}
 function shape(points){ctx.beginPath();ctx.moveTo(...points[0]);for(const p of points.slice(1))ctx.lineTo(...p);ctx.closePath()}
@@ -109,8 +123,8 @@ function widthAt(t,r,length){
  return r*(.045+.955*Math.sin(tail*Math.PI/2)**.85)*(.49+.51*Math.sin(neck*Math.PI/2))*(.84+.16*Math.sin(Math.PI*x));
 }
 function bodyShape(g,shift,r){const left=[],right=[],end=g.length-.07,steps=Math.max(1,Math.ceil(end/.025));for(let j=0;j<=steps;j++){const t=end*j/steps,p=sample(g,t+shift),a=tangent(g,t+shift),w=widthAt(t,r,g.length);left.push([p[0]-Math.sin(a)*w,p[1]+Math.cos(a)*w]);right.push([p[0]+Math.sin(a)*w,p[1]-Math.cos(a)*w])}return left.concat(right.reverse())}
-function drawSnake(s,shift=0,wiggle=0,highlight=false){
- const g=geometry.get(s.id),[name,dark,light,base]=colors[s.color],r=Math.min(base,.19)*.56*(g.length<1.65?.70:1),pts=bodyShape(g,shift,r),row=s.color*48;
+function drawSnake(s,shift=0,wiggle=0,highlight=false,visualRoute=null){
+ const g=visualRoute||geometry.get(s.id),[name,dark,light,base]=colors[s.color],r=Math.min(base,.19)*.56*(g.length<1.65?.70:1),pts=bodyShape(g,shift,r),row=s.color*48;
  ctx.save();ctx.lineJoin='round';shape(pts);
  ctx.shadowColor=highlight?'#d8a027':'#49332166';ctx.shadowBlur=highlight?13:2;ctx.strokeStyle=highlight?'#d9a62d':dark;ctx.lineWidth=highlight?.095:.018;ctx.stroke();ctx.shadowBlur=0;
  ctx.fillStyle=dark;ctx.fill();ctx.save();shape(pts);ctx.clip();
@@ -130,6 +144,7 @@ function drawSnake(s,shift=0,wiggle=0,highlight=false){
 }
 function render(now){
  raf=0;if(!side)return;
+ if(blocked&&now-blocked.start>=BLOCKED_DURATION)blocked=null;
  const moving=anim,wiggleSnake=!moving&&blocked?remaining.find(s=>s.id===blocked.id):null,exclude=moving?.id??wiggleSnake?.id;
  const key=[boardEpoch,side,atlasReady,hinted,exclude,remaining.map(s=>s.id).join(",")].join("|");
  // Larger puzzles may have dozens of snakes. Paint stationary snakes once
@@ -144,9 +159,9 @@ function render(now){
   ctx.setTransform(1,0,0,1,0,0);ctx.clearRect(0,0,side,side);ctx.drawImage(stationaryCanvas,0,0);
  }
  ctx.setTransform(side/board.n,0,0,side/board.n,0,0);
- if(wiggleSnake){const wig=Math.sin((now-blocked.start)/48)*.12*(1-Math.min(1,(now-blocked.start)/320));drawSnake(wiggleSnake,0,wig,hinted===wiggleSnake.id)}
+ if(wiggleSnake){const p=Math.max(0,Math.min(1,(now-blocked.start)/BLOCKED_DURATION));const g=geometry.get(wiggleSnake.id);drawSnake(wiggleSnake,0,0,motion.matches||hinted===wiggleSnake.id,motion.matches?g:blockedRoute(g,p))}
  if(moving){const p=Math.min(1,(now-moving.start)/moving.duration);drawSnake(moving.snake,moving.distance*(p*p*(3-2*p)),0,false);if(p===1){state.removed.push(moving.id);remaining=remaining.filter(s=>s.id!==moving.id);anim=null;save();sync();say(remaining.length?'Snake freed!':'All snakes are free!');requestDraw()}}
- if(blocked&&now-blocked.start>=320)blocked=null;if(anim||blocked)requestDraw()
+ if(anim||blocked)requestDraw()
 }
 function requestDraw(){if(!raf)raf=requestAnimationFrame(render)}
 function resize(){const r=canvas.getBoundingClientRect();side=Math.max(1,Math.round(r.width*Math.min(devicePixelRatio||1,2)));canvas.width=canvas.height=side;stationaryKey="";requestDraw()}
@@ -158,7 +173,7 @@ function sync(){
 function trySnake(s){
  if(anim||!remaining.includes(s)||$('settings').open)return;hinted=null;
  if(!P.canExit(s,remaining,board.n)){blocked={id:s.id,start:performance.now()};say('Another snake is in the way. Try a different one.');requestDraw();return}
- if(motion.matches){state.removed.push(s.id);remaining=remaining.filter(t=>t!==s);save();sync();requestDraw();say(remaining.length?'Snake freed!':'All snakes are free!');return}
+ if(motion.matches){blocked=null;state.removed.push(s.id);remaining=remaining.filter(t=>t!==s);save();sync();requestDraw();say(remaining.length?'Snake freed!':'All snakes are free!');return}
  const g=geometry.get(s.id),h=g.pts.at(-1),d=g.dir,edge=d[0]>0?board.n-h[0]:d[0]<0?h[0]:d[1]>0?board.n-h[1]:h[1],distance=edge+g.length+.8;
  anim={id:s.id,snake:s,start:performance.now(),distance,duration:Math.min(950,400+distance*42)};blocked=null;sync();requestDraw()
 }
